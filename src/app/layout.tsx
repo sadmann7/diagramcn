@@ -34,6 +34,9 @@ export const metadata: Metadata = {
     },
   ],
   creator: "sadmann7",
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
     type: "website",
     locale: "en_US",
@@ -46,16 +49,8 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: SITE_NAME,
     description: SITE_DESCRIPTION,
-    images: [`${SITE_URL}/og.jpg`],
     creator: "@sadmann17",
   },
-  icons: {
-    icon: "/favicon.ico",
-  },
-  manifest:
-    process.env.NODE_ENV === "production"
-      ? `${SITE_URL}/site.webmanifest`
-      : undefined,
 };
 
 export const viewport: Viewport = {

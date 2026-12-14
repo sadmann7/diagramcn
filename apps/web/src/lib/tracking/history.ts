@@ -1,3 +1,4 @@
+import { getIsId } from "@diagramcn/db/id";
 import { blobs, items, snapshots } from "@diagramcn/db/schema";
 import { structuredPatch } from "diff";
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
@@ -73,6 +74,9 @@ export async function getItemHistory(
     .where(eq(snapshots.itemId, item.id))
     .orderBy(desc(snapshots.fetchedAt))
     .limit(MAX_VERSIONS + 1);
+
+  // The crawl knows its name from the registry index, but hasn't fetched it.
+  if (rows.length === 0) return { status: "untracked" };
 
   const shown = rows.slice(0, MAX_VERSIONS);
   const versions = shown.map((row, index) => {
@@ -160,7 +164,7 @@ function createFileDiff(
 export async function getVersionFileDiffs(
   snapshotId: string,
 ): Promise<FileDiff[] | null> {
-  if (!db) return null;
+  if (!db || !getIsId(snapshotId)) return null;
 
   const [snapshot] = await db
     .select()

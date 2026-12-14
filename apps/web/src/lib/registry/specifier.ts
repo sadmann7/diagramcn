@@ -13,11 +13,18 @@ export function isUrlSpecifier(specifier: string) {
   return urlPattern.test(specifier);
 }
 
+// Matches the column it's stored in.
+const MAX_SPECIFIER_LENGTH = 512;
+
 export function getIsValidSpecifier(specifier: string) {
+  if (specifier.length > MAX_SPECIFIER_LENGTH) return false;
+  if (isUrlSpecifier(specifier)) {
+    return !/[\p{Cc}\s]/u.test(specifier) && URL.canParse(specifier);
+  }
+  // `@shadcn/../radix-nova/button` would fetch one style's item as another's.
   return (
-    isUrlSpecifier(specifier) ||
-    namespacedPattern.test(specifier) ||
-    namePattern.test(specifier)
+    (namespacedPattern.test(specifier) || namePattern.test(specifier)) &&
+    specifier.split("/").every((part) => part && part !== "." && part !== "..")
   );
 }
 
@@ -29,6 +36,11 @@ export function normalizeSpecifier(specifier: string) {
   const trimmed = specifier.trim();
   if (isUrlSpecifier(trimmed) || trimmed.startsWith("@")) return trimmed;
   return `${SHADCN_NAMESPACE}/${trimmed}`;
+}
+
+/** A namespace from a URL, or undefined when no registry can have it. */
+export function getNamespace(value: string | undefined) {
+  return value && /^@[a-z0-9][\w.-]*$/i.test(value) ? value : undefined;
 }
 
 export function parseNamespacedSpecifier(specifier: string) {

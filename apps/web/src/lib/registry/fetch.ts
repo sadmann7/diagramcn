@@ -107,7 +107,14 @@ async function readBody(response: Response, maxBytes: number) {
  */
 export async function fetchPublicJson(
   input: string,
-  { maxBytes = MAX_ITEM_BYTES }: { maxBytes?: number } = {},
+  {
+    maxBytes = MAX_ITEM_BYTES,
+    isFresh = false,
+  }: {
+    maxBytes?: number;
+    /** Skips the cache, which serves the previous response once it expires. */
+    isFresh?: boolean;
+  } = {},
 ): Promise<unknown> {
   let url: URL;
   try {
@@ -123,7 +130,9 @@ export async function fetchPublicJson(
       redirect: "manual",
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      next: { revalidate: REVALIDATE_SECONDS },
+      ...(isFresh
+        ? { cache: "no-store" }
+        : { next: { revalidate: REVALIDATE_SECONDS } }),
     }).catch((error: unknown) => {
       const reason = error instanceof Error ? error.message : "network error";
       throw new RegistryFetchError(`Request failed: ${reason}`);

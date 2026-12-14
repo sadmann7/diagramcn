@@ -5,13 +5,16 @@ import { Rss } from "lucide-react";
 import Link from "next/link";
 
 import { ALL_STYLES, StylePicker } from "@/components/style-picker";
-import { getItemHref } from "@/lib/registry/specifier";
+import { getItemHref, getNamespace } from "@/lib/registry/specifier";
 import { getShadcnStyleLabel, isShadcnStyle } from "@/lib/registry/styles";
+import { getParam, type PageSearchParams } from "@/lib/search-params";
 import {
   type ChangeEvent,
+  formatChangeCursor,
   getFollowedSpecifiers,
   getRecentChanges,
   getTrackedNamespaces,
+  parseChangeCursor,
 } from "@/lib/tracking/changes";
 import { isTrackingEnabled } from "@/lib/tracking/track";
 
@@ -27,12 +30,7 @@ const timeFormatter = new Intl.DateTimeFormat("en-US", {
 });
 
 interface ChangesPageProps {
-  searchParams: Promise<{
-    namespace?: string;
-    q?: string;
-    style?: string;
-    before?: string;
-  }>;
+  searchParams: PageSearchParams<"namespace" | "q" | "style" | "before">;
 }
 
 function getChangesHref(params: Record<string, string | undefined>) {
@@ -47,7 +45,9 @@ function getChangesHref(params: Record<string, string | undefined>) {
 export async function generateMetadata({
   searchParams,
 }: ChangesPageProps): Promise<Metadata> {
-  const { namespace, q } = await searchParams;
+  const params = await searchParams;
+  const namespace = getNamespace(getParam(params.namespace));
+  const q = getParam(params.q);
   const feed = `/changes/feed.xml${
     q
       ? `?q=${encodeURIComponent(q)}`
@@ -64,7 +64,11 @@ export async function generateMetadata({
 }
 
 export default async function ChangesPage({ searchParams }: ChangesPageProps) {
-  const { namespace, q, before, style: requestedStyle } = await searchParams;
+  const params = await searchParams;
+  const namespace = getNamespace(getParam(params.namespace));
+  const q = getParam(params.q);
+  const before = getParam(params.before);
+  const requestedStyle = getParam(params.style);
   // Every style unless one is picked, since most history is in one style.
   const style = isShadcnStyle(requestedStyle) ? requestedStyle : undefined;
   const styleParam = style;
@@ -80,17 +84,13 @@ export default async function ChangesPage({ searchParams }: ChangesPageProps) {
   }
 
   const followed = q ? await getFollowedSpecifiers(q, style) : null;
-  const beforeDate = before ? new Date(before) : undefined;
 
   const [changes, namespaces] = await Promise.all([
     getRecentChanges({
       namespace: followed ? undefined : namespace,
       specifiers: followed?.specifiers,
       style,
-      before:
-        beforeDate && !Number.isNaN(beforeDate.getTime())
-          ? beforeDate
-          : undefined,
+      before: before ? parseChangeCursor(before) : undefined,
       limit: PAGE_SIZE,
     }),
     getTrackedNamespaces(),
@@ -200,7 +200,7 @@ export default async function ChangesPage({ searchParams }: ChangesPageProps) {
             namespace: followed ? undefined : namespace,
             q: followed ? followed.roots.join(" ") : undefined,
             style: styleParam,
-            before: lastChange.fetchedAt,
+            before: formatChangeCursor(lastChange),
           })}
           className="self-start text-sm underline underline-offset-4"
         >

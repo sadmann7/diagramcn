@@ -1,4 +1,4 @@
-import { getItemHref } from "@/lib/registry/specifier";
+import { getItemHref, getNamespace } from "@/lib/registry/specifier";
 import { getShadcnStyleLabel, isShadcnStyle } from "@/lib/registry/styles";
 import { SITE_URL } from "@/lib/site";
 import {
@@ -76,7 +76,7 @@ export async function GET(req: Request) {
   }
 
   const { searchParams } = new URL(req.url);
-  const namespace = searchParams.get("namespace")?.trim() || undefined;
+  const namespace = getNamespace(searchParams.get("namespace")?.trim());
   const query = searchParams.get("q")?.trim();
   const requestedStyle = searchParams.get("style");
   const style = isShadcnStyle(requestedStyle) ? requestedStyle : undefined;

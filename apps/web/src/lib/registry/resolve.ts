@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { mapWithConcurrency } from "@/lib/map-with-concurrency";
 import { fetchPublicJson, MAX_INDEX_BYTES } from "@/lib/registry/fetch";
 import {
+  getIsValidSpecifier,
   isUrlSpecifier,
   normalizeSpecifier,
   parseNamespacedSpecifier,
@@ -31,6 +32,8 @@ export interface ResolveOptions {
   shadcnStyle?: string;
   /** Value for `{style}` in third-party registry URL templates. */
   style?: string;
+  /** Skips the cache, for recording what a registry serves right now. */
+  isFresh?: boolean;
 }
 
 export interface RegistryInfo {
@@ -106,6 +109,9 @@ async function resolveSpecifierUrl(
   specifier: string,
   options: Required<ResolveOptions>,
 ): Promise<{ url: string; namespace: string | null }> {
+  if (!getIsValidSpecifier(specifier)) {
+    throw new Error("Invalid registry item specifier");
+  }
   if (isUrlSpecifier(specifier)) {
     return { url: specifier, namespace: null };
   }
@@ -164,7 +170,7 @@ async function resolveNode(
 
   try {
     ({ url, namespace } = await resolveSpecifierUrl(specifier, options));
-    const data = await fetchPublicJson(url);
+    const data = await fetchPublicJson(url, { isFresh: options.isFresh });
     const result = registryItemSchema.safeParse(data);
 
     if (!result.success) {
@@ -208,6 +214,7 @@ function getResolvedOptions(options: ResolveOptions): Required<ResolveOptions> {
   return {
     shadcnStyle: options.shadcnStyle ?? DEFAULT_SHADCN_STYLE,
     style: options.style ?? "new-york",
+    isFresh: options.isFresh ?? false,
   };
 }
 

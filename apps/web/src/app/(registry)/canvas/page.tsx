@@ -3,18 +3,19 @@ import type { Metadata } from "next";
 import { inspectRegistry } from "@/lib/registry/inspect";
 import { parseAddInput } from "@/lib/registry/specifier";
 import { getShadcnStyle } from "@/lib/registry/styles";
+import { getParam, type PageSearchParams } from "@/lib/search-params";
 import { isTrackingEnabled } from "@/lib/tracking/track";
 
 import { CanvasBuilder } from "../components/canvas-builder";
 
 interface CanvasPageProps {
-  searchParams: Promise<{ q?: string; style?: string }>;
+  searchParams: PageSearchParams<"q" | "style">;
 }
 
 export async function generateMetadata({
   searchParams,
 }: CanvasPageProps): Promise<Metadata> {
-  const { q = "" } = await searchParams;
+  const q = getParam((await searchParams).q) ?? "";
   const specifiers = parseAddInput(q);
   if (specifiers.length === 0) return { title: "Canvas" };
 
@@ -25,8 +26,9 @@ export async function generateMetadata({
 }
 
 export default async function CanvasPage({ searchParams }: CanvasPageProps) {
-  const { q = "", style } = await searchParams;
-  const shadcnStyle = getShadcnStyle(style);
+  const params = await searchParams;
+  const q = getParam(params.q) ?? "";
+  const shadcnStyle = getShadcnStyle(getParam(params.style));
   const result = q ? await inspectRegistry(q, shadcnStyle) : null;
 
   return (

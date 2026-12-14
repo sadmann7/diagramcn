@@ -72,6 +72,9 @@ export const registryItemFontSchema = z.looseObject({
   subsets: z.array(z.string()).optional(),
 });
 
+// The largest items in the directory ship a few dozen files.
+const MAX_ITEM_FILES = 1000;
+
 export const registryItemSchema = z.looseObject({
   $schema: z.string().optional(),
   extends: z.string().optional(),
@@ -83,7 +86,7 @@ export const registryItemSchema = z.looseObject({
   dependencies: z.array(z.string()).optional(),
   devDependencies: z.array(z.string()).optional(),
   registryDependencies: z.array(z.string()).optional(),
-  files: z.array(registryItemFileSchema).optional(),
+  files: z.array(registryItemFileSchema).max(MAX_ITEM_FILES).optional(),
   tailwind: registryItemTailwindSchema.optional(),
   cssVars: registryItemCssVarsSchema.optional(),
   css: registryItemCssSchema.optional(),

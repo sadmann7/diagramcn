@@ -1,5 +1,5 @@
 import { blobs, items, snapshots } from "@diagramcn/db/schema";
-import { and, asc, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 
 import { db as defaultDb, type Db } from "@/db";
 import { env } from "@/env";
@@ -7,7 +7,10 @@ import { mapWithConcurrency } from "@/lib/map-with-concurrency";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { listRegistryItems } from "@/lib/registry/browse";
 import { type ResolvedNode, resolveRegistryItem } from "@/lib/registry/resolve";
-import { SHADCN_NAMESPACE } from "@/lib/registry/specifier";
+import {
+  getIsValidSpecifier,
+  SHADCN_NAMESPACE,
+} from "@/lib/registry/specifier";
 import { shadcnStyles, TAILWIND_V3_STYLES } from "@/lib/registry/styles";
 import {
   backfillItem,
@@ -23,6 +26,11 @@ type RecordResult = "added" | "changed" | "unchanged" | "failed";
 
 function getItemName(node: ResolvedNode) {
   return node.item?.name ?? node.specifier.split("/").pop() ?? node.specifier;
+}
+
+// Errors can quote registry content, which Postgres may refuse to store.
+function getStoredError(error: string | null) {
+  return (error ?? "Unknown error").replaceAll("\0", "").slice(0, 500);
 }
 
 /**
@@ -43,7 +51,7 @@ export async function recordNode(
       .update(items)
       .set({
         lastCheckedAt: now,
-        lastError: node.error ?? "Unknown error",
+        lastError: getStoredError(node.error),
         failureCount: sql`${items.failureCount} + 1`,
       })
       .where(
@@ -113,31 +121,66 @@ export async function recordNode(
   });
 }
 
-// URLs can point at anything, and every stored one is crawled from then on.
-const URL_TRACK_LIMIT = { limit: 200, windowMs: 10 * 60 * 1000 };
+/**
+ * Records a crawled node. One that can't be stored counts as a failed check,
+ * since an item that's never marked as checked stays first in the queue.
+ */
+export async function recordCheck(node: ResolvedNode, db: Db) {
+  return recordNode(node, db).catch((error: unknown) => {
+    console.error(`Failed to record ${node.specifier}:`, error);
+    return recordNode(
+      { ...node, item: null, error: "This version couldn't be stored" },
+      db,
+    );
+  });
+}
+
+// Third-party registries serve whatever they like under any name or URL, and
+// every stored item is crawled from then on.
+const TRACK_LIMIT = { limit: 200, windowMs: 10 * 60 * 1000 };
 
 /**
- * Records every successfully resolved node after a page view. Past the
- * limit, a client's URL items still render but aren't stored.
+ * Starts tracking the items a page view resolved. Tracked ones are left to
+ * the crawl: pages read through a cache, so recording them here could store
+ * an old version as a new change. Past the limit, a client's third-party
+ * items still render but aren't stored.
  */
 export async function trackNodes(
   nodes: ResolvedNode[],
   headers: Pick<Headers, "get">,
 ) {
   const resolved = nodes.filter((node) => node.item);
-  const urlCount = resolved.filter((node) => !node.namespace).length;
-  const canTrackUrls =
-    urlCount === 0 ||
-    (
-      await checkRateLimit(headers, "track-urls", {
-        ...URL_TRACK_LIMIT,
-        cost: urlCount,
-      })
-    ).ok;
+  if (!defaultDb || resolved.length === 0) return;
+
+  const tracked = await defaultDb
+    .select({ specifier: items.specifier, style: items.style })
+    .from(items)
+    .where(
+      and(
+        inArray(
+          items.specifier,
+          resolved.map((node) => node.specifier),
+        ),
+        isNotNull(items.latestHash),
+      ),
+    );
+  const trackedKeys = new Set(
+    tracked.map(({ specifier, style }) => `${style}\n${specifier}`),
+  );
+  const added = resolved.filter(
+    (node) => !trackedKeys.has(`${node.style}\n${node.specifier}`),
+  );
+
+  const isThirdParty = (node: ResolvedNode) =>
+    node.namespace !== SHADCN_NAMESPACE;
+  const cost = added.filter(isThirdParty).length;
+  const canTrackThirdParty =
+    cost === 0 ||
+    (await checkRateLimit(headers, "track-items", { ...TRACK_LIMIT, cost })).ok;
 
   await Promise.all(
-    resolved
-      .filter((node) => node.namespace || canTrackUrls)
+    added
+      .filter((node) => canTrackThirdParty || !isThirdParty(node))
       .map((node) =>
         recordNode(node).catch((error: unknown) => {
           console.error(`Failed to record ${node.specifier}:`, error);
@@ -152,13 +195,26 @@ const SEEDED_STYLES = shadcnStyles
   .map((style) => style.name)
   .filter((name) => !TAILWIND_V3_STYLES.has(name));
 
+const MAX_NAME_LENGTH = 256;
+
+async function listTrackableItems(namespace: string, style?: string) {
+  const registryItems = await listRegistryItems(namespace, style, {
+    isFresh: true,
+  }).catch(() => null);
+  return (registryItems ?? []).filter(
+    ({ name }) =>
+      name.length <= MAX_NAME_LENGTH &&
+      getIsValidSpecifier(`${namespace}/${name}`),
+  );
+}
+
 /** Makes sure every official shadcn item is tracked, even if never inspected. */
 async function seedShadcnItems(db: Db) {
   let seeded = 0;
 
   for (const style of SEEDED_STYLES) {
-    const shadcnItems = await listRegistryItems(SHADCN_NAMESPACE, style);
-    if (!shadcnItems?.length) continue;
+    const shadcnItems = await listTrackableItems(SHADCN_NAMESPACE, style);
+    if (shadcnItems.length === 0) continue;
 
     const inserted = await db
       .insert(items)
@@ -197,8 +253,8 @@ async function seedFollowedRegistries(db: Db) {
   let seeded = 0;
   for (const { namespace } of rows) {
     if (!namespace) continue;
-    const registryItems = await listRegistryItems(namespace).catch(() => null);
-    if (!registryItems?.length) continue;
+    const registryItems = await listTrackableItems(namespace);
+    if (registryItems.length === 0) continue;
 
     const inserted = await db
       .insert(items)
@@ -272,16 +328,17 @@ export async function crawl(
     const label = style ? `${specifier} (${style})` : specifier;
     const node = await resolveRegistryItem(specifier, {
       shadcnStyle: style || undefined,
+      isFresh: true,
     });
-    const result = await recordNode(node, db).catch((error: unknown) => {
-      node.error = error instanceof Error ? error.message : "Failed to record";
-      return "failed" as const;
-    });
+    const result = await recordCheck(node, db);
 
     if (result === "added") added++;
     if (result === "changed") changed.push(label);
     if (result === "failed") {
-      failed.push({ specifier: label, error: node.error ?? "Unknown error" });
+      failed.push({
+        specifier: label,
+        error: node.error ?? "This version couldn't be stored",
+      });
     }
   });
 

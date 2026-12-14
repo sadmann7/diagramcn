@@ -1,3 +1,4 @@
+import { getIsId } from "@diagramcn/db/id";
 import { blobs, items, snapshots } from "@diagramcn/db/schema";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
@@ -75,6 +76,7 @@ export async function getItemVersions(
   if (rows.length === 0) {
     const node = await resolveRegistryItem(specifier, {
       shadcnStyle: style || undefined,
+      isFresh: true,
     });
     if (!node.item) {
       return {
@@ -113,7 +115,7 @@ export async function getItemVersions(
  * out, so installing it just writes the files the way the CLI would.
  */
 export async function getVersionRegistryItem(id: string) {
-  if (!db) return null;
+  if (!db || !getIsId(id)) return null;
 
   const [snapshot] = await db
     .select({ item: snapshots.item })
@@ -184,7 +186,7 @@ export async function getVersionChanges(
   fromId: string,
   toId: string,
 ): Promise<VersionChanges | null> {
-  if (!db) return null;
+  if (!db || !getIsId(fromId) || !getIsId(toId)) return null;
 
   const rows = await db
     .select({

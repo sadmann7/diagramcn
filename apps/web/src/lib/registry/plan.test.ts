@@ -33,6 +33,24 @@ function createGraph(
   };
 }
 
+describe("createInstallPlan", () => {
+  test("stays fast when a crafted item repeats itself", () => {
+    const graph = createGraph("");
+    const item = graph.nodes[0]?.item;
+    assert.ok(item);
+    item.files = Array.from({ length: 30_000 }, () => ({
+      path: "a.ts",
+      type: "registry:ui" as const,
+      content: 'import "./a"',
+    }));
+    item.dependencies = Array<string>(200_000).fill("a");
+
+    const start = performance.now();
+    createInstallPlan(graph);
+    assert.ok(performance.now() - start < 3000);
+  });
+});
+
 describe("getImportSpecifiers", () => {
   test("finds every kind of import", () => {
     assert.deepEqual(

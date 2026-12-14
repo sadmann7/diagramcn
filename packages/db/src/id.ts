@@ -20,3 +20,8 @@ export function generateId(
     () => alphabet[(Math.random() * alphabet.length) | 0],
   ).join("");
 }
+
+/** Whether a value from a URL can be an id, so others never reach a query. */
+export function getIsId(value: string) {
+  return /^[0-9A-Za-z]{1,30}$/.test(value);
+}

@@ -164,16 +164,37 @@ function getIsLocalImport(specifier: string) {
   );
 }
 
+function append<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  const values = map.get(key);
+  if (values) values.push(value);
+  else map.set(key, [value]);
+}
+
+// Real items have a handful of files per name. The cap keeps a crafted item
+// with thousands from comparing each file with every other.
+const MAX_IMPORT_CANDIDATES = 50;
+
+function appendCandidate(
+  map: Map<string, PlannedFile[]>,
+  key: string,
+  file: PlannedFile,
+) {
+  if ((map.get(key)?.length ?? 0) < MAX_IMPORT_CANDIDATES) {
+    append(map, key, file);
+  }
+}
+
 // Registry files import through their author's aliases (`@/registry/new-york/ui/button`),
 // so imports match on trailing path segments rather than exact paths.
 function linkImports(files: PlannedFile[]) {
   const byStem = new Map<string, PlannedFile[]>();
+  const byItemStem = new Map<string, PlannedFile[]>();
   for (const file of files) {
     const stem = getStem(file.path);
-    byStem.set(stem, [...(byStem.get(stem) ?? []), file]);
-    if (stem === "index") {
-      const folder = file.path.split("/").at(-2);
-      if (folder) byStem.set(folder, [...(byStem.get(folder) ?? []), file]);
+    const folder = stem === "index" ? file.path.split("/").at(-2) : null;
+    for (const key of folder ? [stem, folder] : [stem]) {
+      appendCandidate(byStem, key, file);
+      appendCandidate(byItemStem, `${file.itemId}\n${key}`, file);
     }
   }
 
@@ -203,7 +224,9 @@ function linkImports(files: PlannedFile[]) {
         (candidate) => candidate !== file,
       );
       const best =
-        candidates.find((candidate) => candidate.itemId === file.itemId) ??
+        byItemStem
+          .get(`${file.itemId}\n${stem}`)
+          ?.find((candidate) => candidate !== file) ??
         candidates.find(
           (candidate) => parent && candidate.path.includes(`/${parent}/`),
         ) ??
@@ -416,7 +439,7 @@ function collectDependencies(
     for (const spec of specs) {
       const { name, range } = parsePackageSpec(spec);
       const ranges = byName.get(name) ?? new Map<string | null, string[]>();
-      ranges.set(range, [...(ranges.get(range) ?? []), itemLabel]);
+      append(ranges, range, itemLabel);
       byName.set(name, ranges);
     }
   }
@@ -476,18 +499,18 @@ export function createInstallPlan(graph: ResolvedGraph): InstallPlan {
       for (const [name, value] of Object.entries(item.cssVars?.[scope] ?? {})) {
         const key = `${scope}\n${name}`;
         const values = cssVarMap.get(key) ?? new Map<string, string[]>();
-        values.set(value, [...(values.get(value) ?? []), label]);
+        append(values, value, label);
         cssVarMap.set(key, values);
       }
     }
 
     for (const selector of Object.keys(item.css ?? {})) {
-      cssRuleMap.set(selector, [...(cssRuleMap.get(selector) ?? []), label]);
+      append(cssRuleMap, selector, label);
     }
 
     for (const [name, value] of Object.entries(item.envVars ?? {})) {
       const values = envVarMap.get(name) ?? new Map<string, string[]>();
-      values.set(value, [...(values.get(value) ?? []), label]);
+      append(values, value, label);
       envVarMap.set(name, values);
     }
 
@@ -498,12 +521,7 @@ export function createInstallPlan(graph: ResolvedGraph): InstallPlan {
 
   const filesByTarget = new Map<string, PlannedFile[]>();
   for (const file of files) {
-    if (file.target) {
-      filesByTarget.set(file.target, [
-        ...(filesByTarget.get(file.target) ?? []),
-        file,
-      ]);
-    }
+    if (file.target) append(filesByTarget, file.target, file);
     scanFile(file, findings);
   }
 

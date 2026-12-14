@@ -73,6 +73,7 @@ export async function listRegistries(): Promise<BrowseRegistry[]> {
 export async function listRegistryItems(
   namespace: string,
   shadcnStyle?: string,
+  { isFresh }: { isFresh?: boolean } = {},
 ): Promise<BrowseItem[] | null> {
   let url = SHADCN_REGISTRY_URL.replace("{style}", getShadcnStyle(shadcnStyle));
 
@@ -87,6 +88,7 @@ export async function listRegistryItems(
 
   const data = await fetchPublicJson(url, {
     maxBytes: MAX_INDEX_BYTES,
+    isFresh,
   }).catch(() => null);
   const result = registryJsonSchema.safeParse(data);
   if (!result.success) return null;

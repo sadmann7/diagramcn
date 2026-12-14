@@ -31,6 +31,17 @@ export async function createStackItemResponse(
     return node ? [node] : [];
   });
 
+  const known = new Set(result.graph.nodes.map((node) => node.specifier));
+  if (
+    result.graph.truncated &&
+    result.specifiers.some((specifier) => !known.has(specifier))
+  ) {
+    return NextResponse.json(
+      { error: "Too many items to install at once" },
+      { status: 422 },
+    );
+  }
+
   const unresolved = roots.filter((node) => !node.item || !node.url);
   if (unresolved.length > 0) {
     return NextResponse.json(

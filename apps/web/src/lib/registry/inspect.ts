@@ -32,7 +32,7 @@ async function inspectImpl(
   };
   const graph = await resolveRegistryGraph(specifiers, options);
 
-  // Every inspection doubles as a check for changes. `@shadcn` items are
+  // Inspecting an item starts tracking it. `@shadcn` items are
   // tracked per style; third-party `{style}` values aren't tracked.
   if (isTrackingEnabled && !style) {
     const requestHeaders = await headers();

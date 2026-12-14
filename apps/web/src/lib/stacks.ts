@@ -1,3 +1,4 @@
+import { getIsId } from "@diagramcn/db/id";
 import { stacks } from "@diagramcn/db/schema";
 import { eq } from "drizzle-orm";
 
@@ -73,7 +74,7 @@ export async function saveStack(
 }
 
 export async function getStack(id: string) {
-  if (!db) return null;
+  if (!db || !getIsId(id)) return null;
 
   const [stack] = await db
     .select()

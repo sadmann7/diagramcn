@@ -24,14 +24,33 @@ export interface ChangeEvent {
   changes: ItemChanges;
 }
 
+export interface ChangeCursor {
+  fetchedAt: string;
+  snapshotId: string;
+}
+
+/** Many items change in one commit, so the time alone can't tell them apart. */
+export function formatChangeCursor({ fetchedAt, snapshotId }: ChangeCursor) {
+  return `${fetchedAt}_${snapshotId}`;
+}
+
+export function parseChangeCursor(value: string): ChangeCursor | undefined {
+  const [, fetchedAt, snapshotId] =
+    value.match(/^(\d{4}-\d{2}-\d{2}T[\d:.]+Z)_(\w+)$/) ?? [];
+  if (!fetchedAt || !snapshotId || Number.isNaN(Date.parse(fetchedAt))) {
+    return undefined;
+  }
+  return { fetchedAt, snapshotId };
+}
+
 export interface ChangesFilter {
   namespace?: string;
   /** Only these items, e.g. everything in a stack. */
   specifiers?: string[];
   /** Only this `@shadcn` style. Every style when unset. */
   style?: string;
-  /** Only changes before this time, for pagination. */
-  before?: Date;
+  /** Only changes older than this one, for pagination. */
+  before?: ChangeCursor;
   limit?: number;
 }
 
@@ -74,7 +93,7 @@ export async function getRecentChanges({
         )})`
       : null,
     before
-      ? sql`${snapshots.fetchedAt} < (${before.toISOString()}::timestamptz at time zone 'UTC')`
+      ? sql`(${snapshots.fetchedAt}, ${snapshots.id}) < (${before.fetchedAt}::timestamptz at time zone 'UTC', ${before.snapshotId})`
       : null,
   ].filter((condition) => condition !== null);
 
@@ -102,7 +121,7 @@ export async function getRecentChanges({
       limit 1
     ) previous on true
     ${conditions.length > 0 ? sql`where ${sql.join(conditions, sql` and `)}` : sql``}
-    order by ${snapshots.fetchedAt} desc
+    order by ${snapshots.fetchedAt} desc, ${snapshots.id} desc
     limit ${Math.min(limit, MAX_LIMIT)}
   `);
 

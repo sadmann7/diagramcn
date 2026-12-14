@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 
+import { getParam, type PageSearchParams } from "@/lib/search-params";
+
 import { getItem, ItemView } from "../components/item-view";
 
 interface ItemPageProps {
   params: Promise<{ slug: string[] }>;
-  searchParams: Promise<{ style?: string }>;
+  searchParams: PageSearchParams<"style">;
 }
 
 /** `/@acme/data-table` → `@acme/data-table`, `/button` → `button`. */
@@ -17,7 +19,7 @@ export async function generateMetadata({
   params,
   searchParams,
 }: ItemPageProps): Promise<Metadata> {
-  const { style } = await searchParams;
+  const style = getParam((await searchParams).style);
   const { specifier, item } = await getItem(await getInput(params), style);
   return {
     title: specifier,
@@ -32,6 +34,6 @@ export default async function ItemPage({
   params,
   searchParams,
 }: ItemPageProps) {
-  const { style } = await searchParams;
+  const style = getParam((await searchParams).style);
   return <ItemView input={await getInput(params)} style={style} />;
 }

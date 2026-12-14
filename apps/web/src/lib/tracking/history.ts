@@ -14,6 +14,7 @@ import {
 const MAX_VERSIONS = 50;
 const MAX_DIFF_LINES = 800;
 const MAX_DIFF_CONTENT_LENGTH = 400_000;
+const DIFF_TIMEOUT_MS = 1000;
 
 export interface HistoryVersion {
   id: string;
@@ -134,7 +135,9 @@ function createFileDiff(
 
   const patch = structuredPatch(path, path, before, after, "", "", {
     context: 3,
+    timeout: DIFF_TIMEOUT_MS,
   });
+  if (!patch) return { hunks: [], note: "File changed too much to diff." };
 
   const hunks: DiffHunk[] = [];
   let lineCount = 0;

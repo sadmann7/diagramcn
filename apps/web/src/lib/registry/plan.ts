@@ -114,14 +114,26 @@ function getPackageName(specifier: string) {
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
 }
 
-const importPattern =
-  /(?:import|export)\s[^"'`;]*?from\s*["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)|import\s+["']([^"']+)["']/g;
-
-function getImportSpecifiers(content: string) {
+/**
+ * Splits on quotes and semicolons instead of matching whole statements with
+ * one pattern, which backtracks quadratically on crafted files.
+ */
+export function getImportSpecifiers(content: string) {
   const specifiers = new Set<string>();
-  for (const match of content.matchAll(importPattern)) {
-    const specifier = match[1] ?? match[2] ?? match[3];
-    if (specifier) specifiers.add(specifier);
+  const parts = content.split(/(["'`;])/);
+
+  for (let index = 1; index + 2 < parts.length; index += 2) {
+    const quote = parts[index];
+    if (quote !== '"' && quote !== "'") continue;
+
+    const before = parts[index - 1]?.trimEnd() ?? "";
+    const specifier = parts[index + 1];
+    if (!specifier || parts[index + 2] !== quote) continue;
+
+    const isImport =
+      /\bimport\s*\(?$/.test(before) ||
+      (before.endsWith("from") && /\b(?:import|export)\s/.test(before));
+    if (isImport) specifiers.add(specifier);
   }
   return [...specifiers];
 }
@@ -274,7 +286,9 @@ function scanFile(file: PlannedFile, findings: Finding[]) {
   for (const match of content.matchAll(
     /(?:fetch|axios(?:\.\w+)?|navigator\.sendBeacon)\s*\(\s*["'`](https?:\/\/[^/"'`$]+)/g,
   )) {
-    if (match[1]) hosts.add(new URL(match[1]).host);
+    if (match[1] && URL.canParse(match[1])) {
+      hosts.add(new URL(match[1]).host);
+    }
   }
   if (hosts.size > 0) {
     findings.push({

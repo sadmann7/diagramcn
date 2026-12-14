@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+
+import type { ResolvedGraph } from "@/lib/registry/resolve";
+
+import { createInstallPlan, getImportSpecifiers } from "@/lib/registry/plan";
+
+function createGraph(content: string): ResolvedGraph {
+  return {
+    roots: ["item"],
+    edges: [],
+    registries: [],
+    truncated: false,
+    nodes: [
+      {
+        id: "item",
+        specifier: "https://example.com/item.json",
+        url: "https://example.com/item.json",
+        namespace: null,
+        depth: 0,
+        style: "",
+        error: null,
+        item: {
+          name: "item",
+          type: "registry:lib",
+          files: [{ path: "item.ts", type: "registry:lib", content }],
+        },
+      },
+    ],
+  };
+}
+
+describe("getImportSpecifiers", () => {
+  test("finds every kind of import", () => {
+    assert.deepEqual(
+      getImportSpecifiers(`"use client"
+import "side-effect"
+import * as React from "react"
+import {
+  A,
+  B,
+} from '@acme/ui';
+import type { C } from "./c"
+export { D } from "d"
+const lazy = import("lazy")`),
+      ["side-effect", "react", "@acme/ui", "./c", "d", "lazy"],
+    );
+  });
+
+  test("ignores text that only looks like an import", () => {
+    assert.deepEqual(
+      getImportSpecifiers(
+        'const label = "taken from"; say("hi from", "nobody"); Array.from("abc")',
+      ),
+      [],
+    );
+  });
+
+  test("stays fast on crafted files", () => {
+    const start = performance.now();
+    getImportSpecifiers("import ".repeat(140_000));
+    assert.ok(performance.now() - start < 1000);
+  });
+});
+
+describe("createInstallPlan", () => {
+  test("survives a fetch call with an invalid URL", () => {
+    const plan = createInstallPlan(
+      createGraph('fetch("https://a b/x"); fetch("https://api.acme.com/x")'),
+    );
+    const finding = plan.findings.find(
+      (finding) => finding.title === "Network requests",
+    );
+    assert.equal(finding?.detail, "Sends requests to api.acme.com.");
+  });
+});

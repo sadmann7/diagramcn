@@ -308,7 +308,10 @@ export function CanvasGraph({
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
-        onNodesChange={onNodesChange}
+        // Selection comes from `selectedId`, which the details panel shares.
+        onNodesChange={(changes) =>
+          onNodesChange(changes.filter((change) => change.type !== "select"))
+        }
         onEdgesChange={onEdgesChange}
         onNodeClick={(_, node) => onSelect(node.id)}
         onPaneClick={() => onSelect(null)}

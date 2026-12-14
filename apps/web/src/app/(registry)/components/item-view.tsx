@@ -1,5 +1,6 @@
 import { Button } from "@diagramcn/ui/components/button";
 import { Layers, Loader } from "lucide-react";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { after } from "next/server";
 import { cache } from "react";
@@ -9,12 +10,12 @@ import { StylePicker } from "@/components/style-picker";
 import { resolveRegistryItem } from "@/lib/registry/resolve";
 import {
   getCanvasHref,
+  getShellSpecifier,
   normalizeSpecifier,
-  SHADCN_NAMESPACE,
 } from "@/lib/registry/specifier";
 import { getShadcnStyle } from "@/lib/registry/styles";
 import { getItemHistory } from "@/lib/tracking/history";
-import { isTrackingEnabled, recordNode } from "@/lib/tracking/track";
+import { isTrackingEnabled, trackNodes } from "@/lib/tracking/track";
 
 import { ItemHistory } from "./item-history";
 import { RegistryInput } from "./registry-input";
@@ -25,11 +26,6 @@ export const getItem = cache((input: string, style?: string) =>
     shadcnStyle: getShadcnStyle(style),
   }),
 );
-
-/** `@shadcn/button` → `button`, the way people type it. */
-function getShortSpecifier(specifier: string) {
-  return specifier.replace(new RegExp(`^${SHADCN_NAMESPACE}/`), "");
-}
 
 interface ItemViewProps {
   input: string;
@@ -65,10 +61,11 @@ export async function ItemView({ input, style }: ItemViewProps) {
 
   // Visiting an item starts tracking it, so it can be synced later.
   if (isTrackingEnabled && history.status === "untracked") {
-    after(() => recordNode(node));
+    const requestHeaders = await headers();
+    after(() => trackNodes([node], requestHeaders));
   }
 
-  const short = getShortSpecifier(specifier);
+  const argument = getShellSpecifier(specifier);
   const fileCount = item.files?.length ?? 0;
 
   return (
@@ -131,11 +128,11 @@ export async function ItemView({ input, style }: ItemViewProps) {
       <div className="grid gap-6 md:grid-cols-2">
         <section className="flex min-w-0 flex-col gap-2">
           <h2 className="text-sm font-semibold">Install</h2>
-          <InstallCommand command={`shadcn@latest add ${short}`} />
+          <InstallCommand command={`shadcn@latest add ${argument}`} />
         </section>
         <section className="flex min-w-0 flex-col gap-2">
           <h2 className="text-sm font-semibold">Pull upstream changes</h2>
-          <InstallCommand command={`diagramcn sync ${short}`} />
+          <InstallCommand command={`diagramcn sync ${argument}`} />
           <p className="text-xs text-muted-foreground">
             Merges what changed upstream into your copy and keeps your edits.
             {node.style

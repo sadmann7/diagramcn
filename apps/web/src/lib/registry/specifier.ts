@@ -92,8 +92,17 @@ export function getItemHref(specifier: string, style?: string) {
     : `/url?q=${encodeURIComponent(specifier)}${query ? `&${query}` : ""}`;
 }
 
-export function getAddCommand(dlx: string, specifiers: string[]) {
-  return `${dlx} shadcn@latest add ${specifiers.join(" ")}`;
+/**
+ * A specifier as a shell argument: `@shadcn/button` → `button`, the way
+ * people type it, and quoted when a URL has characters a shell acts on.
+ */
+export function getShellSpecifier(specifier: string) {
+  const short = specifier.startsWith(`${SHADCN_NAMESPACE}/`)
+    ? specifier.slice(SHADCN_NAMESPACE.length + 1)
+    : specifier;
+  return /^[\w@%+=:,./-]+$/.test(short)
+    ? short
+    : `'${short.replaceAll("'", "'\\''")}'`;
 }
 
 export function getCanvasHref(specifiers: string[], style?: string) {

@@ -43,9 +43,9 @@ import {
 import {
   getCanvasHref,
   getItemHref,
+  getShellSpecifier,
   getStackItemUrl,
   parseAddInput,
-  SHADCN_NAMESPACE,
 } from "@/lib/registry/specifier";
 import {
   DEFAULT_SHADCN_STYLE,
@@ -95,13 +95,6 @@ function useOrigin() {
 
 function pluralize(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
-}
-
-/** `@shadcn/button` → `button`, the way people type it. */
-function getShortSpecifier(specifier: string) {
-  return specifier.startsWith(`${SHADCN_NAMESPACE}/`)
-    ? specifier.slice(SHADCN_NAMESPACE.length + 1)
-    : specifier;
 }
 
 interface CanvasBuilderProps {
@@ -674,7 +667,7 @@ function PlanPanel({
 
       <PanelSection title="Keep it in sync" className="border-b-0">
         <InstallCommand
-          command={`diagramcn sync ${specifiers.map(getShortSpecifier).join(" ")}`}
+          command={`diagramcn sync ${specifiers.map(getShellSpecifier).join(" ")}`}
         />
         <p className="text-xs text-muted-foreground">
           Later, this pulls upstream changes from every registry into your

@@ -240,6 +240,14 @@ export async function syncItem(
       );
     }
 
+    if (!isInstalled && skipped > 0) {
+      log(
+        "  ! not found in your project, unless you installed a skipped version. Try again.",
+      );
+      result.attention = 1;
+      return result;
+    }
+
     if (!isInstalled) {
       log(
         `  not installed. Add it first: shadcn add ${specifier.replace(/^@shadcn\//, "")}`,

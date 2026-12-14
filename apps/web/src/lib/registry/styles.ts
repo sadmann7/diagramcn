@@ -3,7 +3,7 @@
  * Each library × look pair is its own set of files, so the same item can
  * differ between styles.
  */
-const libraries = ["base", "aria", "radix"] as const;
+const libraries = ["base", "aria", "radix", "ui-sdk"] as const;
 const looks = [
   "nova",
   "vega",
@@ -20,6 +20,7 @@ const libraryLabels: Record<(typeof libraries)[number], string> = {
   base: "Base",
   aria: "Aria",
   radix: "Radix",
+  "ui-sdk": "UI SDK",
 };
 
 function capitalize(value: string) {

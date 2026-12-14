@@ -8,7 +8,7 @@ import {
   parseNamespacedSpecifier,
   SHADCN_NAMESPACE,
 } from "@/lib/registry/specifier";
-import { getShadcnStyle } from "@/lib/registry/styles";
+import { getShadcnStyle, isShadcnStyle } from "@/lib/registry/styles";
 import { backfillItem } from "@/lib/tracking/backfill";
 import {
   compareVersions,
@@ -47,10 +47,16 @@ export async function getItemVersions(
   if (!db) return { status: "disabled" };
 
   const specifier = normalizeSpecifier(input);
-  const style =
-    parseNamespacedSpecifier(specifier)?.namespace === SHADCN_NAMESPACE
-      ? getShadcnStyle(requestedStyle)
-      : "";
+  const isShadcn =
+    parseNamespacedSpecifier(specifier)?.namespace === SHADCN_NAMESPACE;
+  // Falling back to another style would merge files from the wrong library.
+  if (isShadcn && requestedStyle && !isShadcnStyle(requestedStyle)) {
+    return {
+      status: "not-found",
+      error: `diagramcn doesn't track the shadcn style "${requestedStyle}"`,
+    };
+  }
+  const style = isShadcn ? getShadcnStyle(requestedStyle) : "";
 
   const findVersions = () =>
     db!

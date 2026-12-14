@@ -229,7 +229,7 @@ export interface CrawlOptions {
 /**
  * Items per hourly run. Runs rotate through everything, least recently
  * checked first, so this sets how often each item is checked (about every
- * 8 hours at ~4,000 items) and keeps each run well inside the function
+ * 10 hours at ~5,000 items) and keeps each run well inside the function
  * time limit as more registries are followed.
  */
 export const CRAWL_BATCH_SIZE = 500;

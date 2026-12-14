@@ -11,8 +11,10 @@ import {
 
 describe("shadcn styles", () => {
   test("lists every library and look, plus the default and legacy styles", () => {
-    assert.equal(shadcnStyles.length, 27);
-    assert.ok(shadcnStyles.some((style) => style.name === "aria-rhea"));
+    assert.equal(shadcnStyles.length, 35);
+    for (const name of ["aria-rhea", "ui-sdk-nova"]) {
+      assert.ok(shadcnStyles.some((style) => style.name === name));
+    }
   });
 
   test("defaults to base-nova, with new-york-v4 as legacy", () => {
@@ -31,6 +33,7 @@ describe("shadcn styles", () => {
 
   test("labels styles by library", () => {
     assert.equal(getShadcnStyleLabel("base-nova"), "Base Nova");
+    assert.equal(getShadcnStyleLabel("ui-sdk-nova"), "UI SDK Nova");
     assert.equal(getShadcnStyleLabel("new-york"), "New York (Tailwind v3)");
     assert.equal(getShadcnStyleLabel("new-york-v4"), "New York (Tailwind v4)");
   });

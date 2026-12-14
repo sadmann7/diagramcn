@@ -17,7 +17,7 @@ export async function GET(req: Request) {
     );
   }
 
-  const rateLimit = await checkRateLimit(req, "sync-versions", LIMIT);
+  const rateLimit = await checkRateLimit(req.headers, "sync-versions", LIMIT);
   if (!rateLimit.ok) return rateLimitedResponse(rateLimit.retryAfterSeconds);
 
   const result = await getItemVersions(

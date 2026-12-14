@@ -1,8 +1,10 @@
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { BlockList, isIP } from "node:net";
 
 const MAX_REDIRECTS = 3;
-const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+const MAX_ITEM_BYTES = 1024 * 1024;
+/** Indexes list every item a registry has, so they outgrow single items. */
+export const MAX_INDEX_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 10_000;
 const REVALIDATE_SECONDS = 300;
 
@@ -16,36 +18,39 @@ export class RegistryFetchError extends Error {
   }
 }
 
-function getIsPrivateIPv4(address: string) {
-  const [a = 0, b = 0] = address.split(".").map(Number);
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 198 && (b === 18 || b === 19)) ||
-    a >= 224
-  );
+const privateAddresses = new BlockList();
+
+for (const [network, prefix] of [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4],
+] as const) {
+  privateAddresses.addSubnet(network, prefix, "ipv4");
 }
 
-function getIsPrivateAddress(address: string) {
-  if (isIP(address) === 4) return getIsPrivateIPv4(address);
+for (const [network, prefix] of [
+  ["::", 128],
+  ["::1", 128],
+  ["64:ff9b::", 96],
+  ["64:ff9b:1::", 48],
+  ["2002::", 16],
+  ["fc00::", 7],
+  ["fe80::", 10],
+  ["ff00::", 8],
+] as const) {
+  privateAddresses.addSubnet(network, prefix, "ipv6");
+}
 
-  const normalized = address.toLowerCase();
-  const mapped = normalized.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mapped?.[1]) return getIsPrivateIPv4(mapped[1]);
-
-  return (
-    normalized === "::" ||
-    normalized === "::1" ||
-    normalized.startsWith("fc") ||
-    normalized.startsWith("fd") ||
-    normalized.startsWith("fe80") ||
-    normalized.startsWith("ff")
-  );
+export function getIsPrivateAddress(address: string) {
+  return privateAddresses.check(address, isIP(address) === 6 ? "ipv6" : "ipv4");
 }
 
 async function assertPublicUrl(url: URL) {
@@ -72,7 +77,7 @@ async function assertPublicUrl(url: URL) {
   }
 }
 
-async function readBody(response: Response) {
+async function readBody(response: Response, maxBytes: number) {
   const reader = response.body?.getReader();
   if (!reader) return "";
 
@@ -84,9 +89,11 @@ async function readBody(response: Response) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_RESPONSE_BYTES) {
+    if (size > maxBytes) {
       await reader.cancel();
-      throw new RegistryFetchError("Response is larger than 5MB");
+      throw new RegistryFetchError(
+        `Response is larger than ${maxBytes / 1024 / 1024}MB`,
+      );
     }
     text += decoder.decode(value, { stream: true });
   }
@@ -98,7 +105,10 @@ async function readBody(response: Response) {
  * Fetches JSON from a public https URL. Blocks private networks, follows a limited
  * number of redirects (re-validating each hop), and caps time and size.
  */
-export async function fetchPublicJson(input: string): Promise<unknown> {
+export async function fetchPublicJson(
+  input: string,
+  { maxBytes = MAX_ITEM_BYTES }: { maxBytes?: number } = {},
+): Promise<unknown> {
   let url: URL;
   try {
     url = new URL(input);
@@ -135,7 +145,7 @@ export async function fetchPublicJson(input: string): Promise<unknown> {
       );
     }
 
-    const text = await readBody(response);
+    const text = await readBody(response, maxBytes);
     try {
       return JSON.parse(text);
     } catch {

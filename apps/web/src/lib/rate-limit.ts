@@ -9,6 +9,8 @@ export interface RateLimit {
   /** Requests allowed per window. */
   limit: number;
   windowMs: number;
+  /** How much this request counts for. */
+  cost?: number;
 }
 
 export type RateLimitResult =
@@ -16,10 +18,10 @@ export type RateLimitResult =
   | { ok: false; retryAfterSeconds: number };
 
 /** The client IP. Vercel sets `x-forwarded-for` itself, so it can't be spoofed there. */
-export function getClientIp(req: Request) {
+export function getClientIp(headers: Pick<Headers, "get">) {
   return (
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
+    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    headers.get("x-real-ip") ||
     "unknown"
   );
 }
@@ -30,15 +32,15 @@ export function getClientIp(req: Request) {
  * database every request is allowed; the limited routes need one anyway.
  */
 export async function checkRateLimit(
-  req: Request,
+  headers: Pick<Headers, "get">,
   name: string,
-  { limit, windowMs }: RateLimit,
+  { limit, windowMs, cost = 1 }: RateLimit,
   db: Db | null = defaultDb,
 ): Promise<RateLimitResult> {
   if (!db) return { ok: true };
 
   const now = new Date();
-  const key = `${name}:${sha256(getClientIp(req)).slice(0, 32)}`;
+  const key = `${name}:${sha256(getClientIp(headers)).slice(0, 32)}`;
   // Same format drizzle writes `timestamp` columns in, so comparisons don't
   // depend on the database's time zone.
   const nowValue = sql`${now.toISOString()}::timestamp`;
@@ -46,11 +48,11 @@ export async function checkRateLimit(
 
   const [row] = await db
     .insert(rateLimits)
-    .values({ key, count: 1, resetAt: new Date(now.getTime() + windowMs) })
+    .values({ key, count: cost, resetAt: new Date(now.getTime() + windowMs) })
     .onConflictDoUpdate({
       target: rateLimits.key,
       set: {
-        count: sql`case when ${expired} then 1 else ${rateLimits.count} + 1 end`,
+        count: sql`case when ${expired} then ${cost}::int else ${rateLimits.count} + ${cost}::int end`,
         resetAt: sql`case when ${expired} then excluded.reset_at else ${rateLimits.resetAt} end`,
       },
     })

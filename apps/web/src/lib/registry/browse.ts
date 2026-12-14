@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { fetchPublicJson } from "@/lib/registry/fetch";
+import { fetchPublicJson, MAX_INDEX_BYTES } from "@/lib/registry/fetch";
 import { getRegistriesIndex } from "@/lib/registry/resolve";
 import { SHADCN_NAMESPACE } from "@/lib/registry/specifier";
 import { getShadcnStyle } from "@/lib/registry/styles";
@@ -85,7 +85,9 @@ export async function listRegistryItems(
       .replaceAll("{style}", "new-york");
   }
 
-  const data = await fetchPublicJson(url).catch(() => null);
+  const data = await fetchPublicJson(url, {
+    maxBytes: MAX_INDEX_BYTES,
+  }).catch(() => null);
   const result = registryJsonSchema.safeParse(data);
   if (!result.success) return null;
 

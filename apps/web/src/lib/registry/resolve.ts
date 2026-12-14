@@ -1,6 +1,7 @@
 import type { z } from "zod";
 
-import { fetchPublicJson } from "@/lib/registry/fetch";
+import { mapWithConcurrency } from "@/lib/map-with-concurrency";
+import { fetchPublicJson, MAX_INDEX_BYTES } from "@/lib/registry/fetch";
 import {
   isUrlSpecifier,
   normalizeSpecifier,
@@ -20,6 +21,9 @@ const SHADCN_ITEM_URL = "https://ui.shadcn.com/r/styles/{style}/{name}.json";
 
 const MAX_NODES = 150;
 const MAX_DEPTH = 15;
+/** URLs can point at any host, so one request only follows so many. */
+const MAX_URL_NODES = 50;
+const FETCH_CONCURRENCY = 16;
 const REGISTRIES_INDEX_TTL_MS = 60 * 60 * 1000;
 
 export interface ResolveOptions {
@@ -74,7 +78,9 @@ export function getRegistriesIndex() {
     registriesIndexPromise = null;
   }
   if (!registriesIndexPromise) registriesIndexFetchedAt = Date.now();
-  registriesIndexPromise ??= fetchPublicJson(REGISTRIES_INDEX_URL)
+  registriesIndexPromise ??= fetchPublicJson(REGISTRIES_INDEX_URL, {
+    maxBytes: MAX_INDEX_BYTES,
+  })
     .then((data) => {
       const entries = registryIndexSchema.parse(data);
       return new Map(entries.map((entry) => [entry.name, entry]));
@@ -229,6 +235,7 @@ export async function resolveRegistryGraph(
   const edges: ResolvedEdge[] = [];
   const roots: string[] = [];
   let truncated = false;
+  let urlNodeCount = 0;
 
   let queue = specifiers.map((specifier) => ({
     specifier,
@@ -246,20 +253,27 @@ export async function resolveRegistryGraph(
         else if (!roots.includes(knownId)) roots.push(knownId);
         continue;
       }
+      if (isUrlSpecifier(specifier) && !pending.has(specifier)) {
+        if (urlNodeCount >= MAX_URL_NODES) {
+          truncated = true;
+          continue;
+        }
+        urlNodeCount++;
+      }
       const parents = pending.get(specifier) ?? [];
       if (parentId) parents.push(parentId);
       pending.set(specifier, parents);
     }
 
     if (depth > MAX_DEPTH || nodes.size + pending.size > MAX_NODES) {
-      truncated = pending.size > 0;
+      truncated ||= pending.size > 0;
       break;
     }
 
-    const resolved = await Promise.all(
-      [...pending.keys()].map((specifier) =>
-        resolveNode(specifier, depth, resolvedOptions),
-      ),
+    const resolved = await mapWithConcurrency(
+      [...pending.keys()],
+      FETCH_CONCURRENCY,
+      (specifier) => resolveNode(specifier, depth, resolvedOptions),
     );
 
     for (const node of resolved) {

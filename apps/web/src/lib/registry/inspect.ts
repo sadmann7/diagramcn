@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { after } from "next/server";
 import { cache } from "react";
 
@@ -9,7 +10,7 @@ import {
 } from "@/lib/registry/resolve";
 import { parseAddInput } from "@/lib/registry/specifier";
 import { isShadcnStyle } from "@/lib/registry/styles";
-import { isTrackingEnabled, recordNodes } from "@/lib/tracking/track";
+import { isTrackingEnabled, trackNodes } from "@/lib/tracking/track";
 
 export interface InspectResult {
   specifiers: string[];
@@ -34,7 +35,8 @@ async function inspectImpl(
   // Every inspection doubles as a check for changes. `@shadcn` items are
   // tracked per style; third-party `{style}` values aren't tracked.
   if (isTrackingEnabled && !style) {
-    after(() => recordNodes(graph.nodes));
+    const requestHeaders = await headers();
+    after(() => trackNodes(graph.nodes, requestHeaders));
   }
   return { specifiers, graph, plan: createInstallPlan(graph) };
 }

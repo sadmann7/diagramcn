@@ -3,6 +3,8 @@ import { and, asc, eq, isNotNull, ne, sql } from "drizzle-orm";
 
 import { db as defaultDb, type Db } from "@/db";
 import { env } from "@/env";
+import { mapWithConcurrency } from "@/lib/map-with-concurrency";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { listRegistryItems } from "@/lib/registry/browse";
 import { type ResolvedNode, resolveRegistryItem } from "@/lib/registry/resolve";
 import { SHADCN_NAMESPACE } from "@/lib/registry/specifier";
@@ -111,11 +113,31 @@ export async function recordNode(
   });
 }
 
-/** Records every successfully resolved node, e.g. after an inspection. */
-export async function recordNodes(nodes: ResolvedNode[]) {
+// URLs can point at anything, and every stored one is crawled from then on.
+const URL_TRACK_LIMIT = { limit: 200, windowMs: 10 * 60 * 1000 };
+
+/**
+ * Records every successfully resolved node after a page view. Past the
+ * limit, a client's URL items still render but aren't stored.
+ */
+export async function trackNodes(
+  nodes: ResolvedNode[],
+  headers: Pick<Headers, "get">,
+) {
+  const resolved = nodes.filter((node) => node.item);
+  const urlCount = resolved.filter((node) => !node.namespace).length;
+  const canTrackUrls =
+    urlCount === 0 ||
+    (
+      await checkRateLimit(headers, "track-urls", {
+        ...URL_TRACK_LIMIT,
+        cost: urlCount,
+      })
+    ).ok;
+
   await Promise.all(
-    nodes
-      .filter((node) => node.item)
+    resolved
+      .filter((node) => node.namespace || canTrackUrls)
       .map((node) =>
         recordNode(node).catch((error: unknown) => {
           console.error(`Failed to record ${node.specifier}:`, error);
@@ -193,27 +215,6 @@ async function seedFollowedRegistries(db: Db) {
   }
 
   return seeded;
-}
-
-async function mapWithConcurrency<T, R>(
-  values: T[],
-  concurrency: number,
-  fn: (value: T) => Promise<R>,
-) {
-  const results: R[] = [];
-  let next = 0;
-
-  async function worker() {
-    while (next < values.length) {
-      const index = next++;
-      results[index] = await fn(values[index] as T);
-    }
-  }
-
-  await Promise.all(
-    Array.from({ length: Math.min(concurrency, values.length) }, worker),
-  );
-  return results;
 }
 
 export interface CrawlOptions {

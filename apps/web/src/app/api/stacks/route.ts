@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const rateLimit = await checkRateLimit(req, "stacks", LIMIT);
+  const rateLimit = await checkRateLimit(req.headers, "stacks", LIMIT);
   if (!rateLimit.ok) return rateLimitedResponse(rateLimit.retryAfterSeconds);
 
   const result = await saveStack(body.data.q, body.data.style);

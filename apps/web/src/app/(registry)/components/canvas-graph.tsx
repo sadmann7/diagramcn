@@ -29,9 +29,11 @@ const COLUMN_GAP = 120;
 const ROW_HEIGHT = 110;
 const MAX_ROWS = 6;
 // The default text says Delete removes a node, which is off here.
+const nodeDescription =
+  "Press enter or space to show this item's details, and escape to close them. The arrow keys move a selected item.";
 const ariaLabelConfig = {
-  "node.a11yDescription.default":
-    "Press enter or space to show this item's details, and escape to close them.",
+  "node.a11yDescription.default": nodeDescription,
+  "node.a11yDescription.keyboardDisabled": nodeDescription,
 };
 const fitViewOptions = { padding: 0.15, maxZoom: 1 };
 

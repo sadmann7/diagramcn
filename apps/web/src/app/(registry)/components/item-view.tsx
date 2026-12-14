@@ -44,8 +44,9 @@ export async function ItemView({ input, style }: ItemViewProps) {
           {specifier}
         </h1>
         <p className="max-w-md text-center text-sm text-balance text-muted-foreground">
-          {node.error ?? "This item couldn't be resolved."} Try a namespaced
-          item like @shadcn/button or a registry item URL.
+          This item couldn&apos;t be loaded
+          {node.error ? ` (${node.error.replace(/\.$/, "")})` : ""}. Try a
+          namespaced item like @shadcn/button or a registry item URL.
         </p>
         <RegistryInput defaultValue={input} autoFocus />
       </div>

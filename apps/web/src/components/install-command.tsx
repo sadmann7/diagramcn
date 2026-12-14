@@ -19,7 +19,7 @@ export function InstallCommand({ command }: InstallCommandProps) {
   const [packageManager, setPackageManager] = usePackageManager();
 
   return (
-    <div className="flex min-w-0 flex-col">
+    <div className="group relative flex min-w-0 flex-col">
       <div className="rounded-t-md border border-b-0 bg-canvas px-4 pt-1.5">
         <Tabs
           value={packageManager}

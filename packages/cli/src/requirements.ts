@@ -1,3 +1,5 @@
+import { quoteArgument } from "./terminal.js";
+
 /** Mirrors `VersionChanges` from the server's `/api/sync/changes`. */
 export interface VersionChanges {
   /** False when either version only knows its files. */
@@ -34,7 +36,7 @@ export function getPackageName(spec: string) {
 }
 
 function getAddCommand(specifier: string) {
-  return `shadcn add ${specifier.replace(/^@shadcn\//, "")}`;
+  return `shadcn add ${quoteArgument(specifier.replace(/^@shadcn\//, ""))}`;
 }
 
 /**

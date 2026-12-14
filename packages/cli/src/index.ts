@@ -7,6 +7,7 @@ import type { Missing, VersionChanges } from "./requirements.js";
 
 import { loadProject, readInstalled, renderVersion } from "./project.js";
 import { type Lock, type SyncSource, syncItem, type Version } from "./sync.js";
+import { print, quoteArgument, stripControl } from "./terminal.js";
 
 const DEFAULT_SERVER = "https://diagramcn.com";
 const LOCK_FILE = "diagramcn-lock.json";
@@ -36,13 +37,21 @@ function normalizeSpecifier(input: string) {
 }
 
 async function readLock(cwd: string): Promise<Lock> {
+  const content = await readFile(path.join(cwd, LOCK_FILE), "utf8").catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    },
+  );
+  if (content === null) return { items: {} };
+
   try {
-    const lock = JSON.parse(
-      await readFile(path.join(cwd, LOCK_FILE), "utf8"),
-    ) as Partial<Lock>;
+    const lock = JSON.parse(content) as Partial<Lock>;
     return { items: lock.items ?? {} };
   } catch {
-    return { items: {} };
+    throw new Error(
+      `${LOCK_FILE} isn't valid JSON. Fix it, e.g. by resolving its merge conflicts, then sync again.`,
+    );
   }
 }
 
@@ -54,6 +63,10 @@ async function writeLock(cwd: string, lock: Lock) {
     path.join(cwd, LOCK_FILE),
     `${JSON.stringify({ items }, null, 2)}\n`,
   );
+}
+
+function quoteAll(packages: string[]) {
+  return [...new Set(packages)].map(quoteArgument);
 }
 
 async function getJson<T>(url: string) {
@@ -146,7 +159,7 @@ async function main() {
         adopt: values.adopt,
         lock,
         installed,
-        log: (line) => console.log(line),
+        log: print,
       });
       conflicts += result.conflicts;
       attention += result.attention;
@@ -154,9 +167,7 @@ async function main() {
       missing.devDependencies.push(...result.missing.devDependencies);
     } catch (error) {
       failed++;
-      console.log(
-        `  ✗ ${error instanceof Error ? error.message : String(error)}`,
-      );
+      print(`  ✗ ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
@@ -166,16 +177,16 @@ async function main() {
 
   const installs = [
     missing.dependencies.length > 0
-      ? [...project.install, ...new Set(missing.dependencies)].join(" ")
+      ? [...project.install, ...quoteAll(missing.dependencies)].join(" ")
       : null,
     missing.devDependencies.length > 0
-      ? [...project.install, "-D", ...new Set(missing.devDependencies)].join(
+      ? [...project.install, "-D", ...quoteAll(missing.devDependencies)].join(
           " ",
         )
       : null,
   ].filter(Boolean);
   if (installs.length > 0) {
-    console.log(`\nInstall the new dependencies:\n  ${installs.join("\n  ")}`);
+    print(`\nInstall the new dependencies:\n  ${installs.join("\n  ")}`);
   }
 
   console.log(
@@ -185,6 +196,8 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
+  console.error(
+    stripControl(error instanceof Error ? error.message : String(error)),
+  );
   process.exit(1);
 });

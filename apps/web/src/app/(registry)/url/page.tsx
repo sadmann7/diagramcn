@@ -14,7 +14,11 @@ export async function generateMetadata({
   const { q } = await searchParams;
   if (!q) return {};
   const { specifier, item } = await getItem(q);
-  return { title: item?.name ?? specifier, description: item?.description };
+  return {
+    title: item?.name ?? specifier,
+    description: item?.description,
+    robots: { index: false },
+  };
 }
 
 /** The item page for items known only by URL: `/url?q=<item url>`. */

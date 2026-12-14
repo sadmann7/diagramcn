@@ -2,7 +2,9 @@ import { ImageResponse } from "next/og";
 
 import { SITE_NAME } from "@/lib/site";
 
-export const alt = `${SITE_NAME} - Visualize shadcn registries with diagrams`;
+const TAGLINE = "Update shadcn components without losing your edits";
+
+export const alt = `${SITE_NAME} - ${TAGLINE}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -59,7 +61,7 @@ export default function OpengraphImage() {
         <div
           style={{ fontSize: 48, color: "#a1a1aa", letterSpacing: "-0.02em" }}
         >
-          Visualize shadcn registries with diagrams
+          {TAGLINE}
         </div>
       </div>
     </div>,

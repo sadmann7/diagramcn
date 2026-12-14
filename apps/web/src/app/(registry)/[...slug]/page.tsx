@@ -21,6 +21,7 @@ export async function generateMetadata({
   const { specifier, item } = await getItem(await getInput(params), style);
   return {
     title: specifier,
+    robots: item ? undefined : { index: false },
     description:
       item?.description ??
       `Version history of ${specifier}, and how to pull its upstream changes into your copy.`,

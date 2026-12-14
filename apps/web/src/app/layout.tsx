@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   ],
   creator: "sadmann7",
   alternates: {
-    canonical: "/",
+    canonical: "./",
   },
   openGraph: {
     type: "website",

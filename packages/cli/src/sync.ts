@@ -8,9 +8,7 @@ import {
   type VersionChanges,
 } from "./requirements.js";
 
-// Detecting the installed version renders each candidate, so cap the search
-// and how many shadcn processes run at once.
-const MAX_DETECT_VERSIONS = 20;
+// Each render runs the shadcn CLI, so only a few run at once.
 const RENDER_CONCURRENCY = 4;
 
 export interface Version {
@@ -216,8 +214,10 @@ export async function syncItem(
   let detected = false;
 
   if (!base) {
-    const candidates = versions.slice(0, MAX_DETECT_VERSIONS);
-    const rendered = await mapLimit(candidates, RENDER_CONCURRENCY, render);
+    if (versions.length > 1) {
+      log(`  comparing your files with ${versions.length} versions...`);
+    }
+    const rendered = await mapLimit(versions, RENDER_CONCURRENCY, render);
     const paths = new Set(rendered.flatMap((files) => [...files.keys()]));
     const local = await readLocalFiles(cwd, paths);
 
@@ -228,13 +228,13 @@ export async function syncItem(
       return result;
     }
 
-    // Ties go to the newest version, since candidates are newest first.
+    // Ties go to the newest version, since versions are newest first.
     let best = Number.POSITIVE_INFINITY;
     for (const [index, files] of rendered.entries()) {
       const distance = getDistance(files, local);
       if (distance < best) {
         best = distance;
-        base = candidates[index];
+        base = versions[index];
       }
     }
 

@@ -64,6 +64,7 @@ interface Setup {
   local?: Record<string, string>;
   rendered?: Record<string, Record<string, string>>;
   lock?: Lock;
+  history?: Version[];
   changes?: VersionChanges | Error;
   dryRun?: boolean;
   adopt?: boolean;
@@ -73,6 +74,7 @@ async function setup({
   local = {},
   rendered = { v1: { [FILE]: v1 }, v2: { [FILE]: v2 }, v3: { [FILE]: v3 } },
   lock = { items: {} },
+  history = versions,
   changes = noChanges,
   dryRun = false,
   adopt = false,
@@ -92,7 +94,7 @@ async function setup({
     installed: new Set(["react"]),
     log: (line) => output.push(line),
     source: {
-      getVersions: async () => versions,
+      getVersions: async () => history,
       getChanges: async () => {
         if (changes instanceof Error) throw changes;
         return changes;
@@ -194,6 +196,32 @@ describe("syncItem", () => {
     assert.equal(result.attention, 0);
     assert.equal(await read(FILE), lines({ 1: "B", 4: "E" }, ["local"]));
     assert.equal(context.lock.items["@shadcn/button"]?.version, "v3");
+  });
+
+  test("finds an installed version far back in the history", async () => {
+    const total = 25;
+    const history = Array.from({ length: total }, (_, index) => ({
+      id: `h${total - index}`,
+      hash: `h${total - index}`,
+      fetchedAt: new Date(Date.UTC(2026, 0, total - index)).toISOString(),
+    }));
+    const rendered = Object.fromEntries(
+      history.map(({ id }) => {
+        const content = Array.from({ length: total }, (_, line) =>
+          line < Number(id.slice(1)) ? `new ${line}` : `old ${line}`,
+        ).join("\n");
+        return [id, { [FILE]: content }];
+      }),
+    );
+    const { sync, read } = await setup({
+      history,
+      rendered,
+      local: { [FILE]: rendered.h1?.[FILE] ?? "" },
+    });
+
+    await sync();
+
+    assert.equal(await read(FILE), rendered.h25?.[FILE]);
   });
 
   test("uses the locked version instead of detecting", async () => {

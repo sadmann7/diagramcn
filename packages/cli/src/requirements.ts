@@ -75,6 +75,13 @@ export function describeRequirements(
     }
   }
 
+  // Without a full base, what's new can't be told from what's installed.
+  if (!complete && requires && requires.registryDependencies.length > 0) {
+    lines.push(
+      `  · uses ${requires.registryDependencies.join(", ")}, add any you don't have with shadcn add`,
+    );
+  }
+
   if (complete) {
     for (const specifier of changes.registryDependencies.added) {
       lines.push(

@@ -97,6 +97,11 @@ async function main() {
     process.exit(values.help ? 0 : 1);
   }
 
+  // Node can't spawn npx or pnpm on Windows without a shell.
+  if (process.platform === "win32") {
+    throw new Error("diagramcn doesn't run on Windows yet. Use WSL instead.");
+  }
+
   const cwd = path.resolve(values.cwd ?? process.cwd());
   if (!(await stat(cwd).catch(() => null))?.isDirectory()) {
     throw new Error(`Not a directory: ${cwd}`);

@@ -52,17 +52,35 @@ async function exists(file: string) {
   );
 }
 
-async function getPackageManager(cwd: string) {
-  if (await exists(path.join(cwd, "pnpm-lock.yaml"))) {
-    return { dlx: ["pnpm", "dlx"], install: ["pnpm", "add"] };
+const npx = ["npx", "--yes"];
+
+const packageManagers = [
+  {
+    lockFiles: ["pnpm-lock.yaml"],
+    dlx: ["pnpm", "dlx"],
+    install: ["pnpm", "add"],
+  },
+  {
+    lockFiles: ["bun.lock", "bun.lockb"],
+    dlx: ["bunx"],
+    install: ["bun", "add"],
+  },
+  // Yarn 1 has no `dlx`.
+  { lockFiles: ["yarn.lock"], dlx: npx, install: ["yarn", "add"] },
+  { lockFiles: ["package-lock.json"], dlx: npx, install: ["npm", "install"] },
+];
+
+/** Reads the nearest lockfile, which a workspace keeps at its root. */
+export async function getPackageManager(cwd: string) {
+  for (let dir = cwd; ; dir = path.dirname(dir)) {
+    for (const { lockFiles, dlx, install } of packageManagers) {
+      for (const lockFile of lockFiles) {
+        if (await exists(path.join(dir, lockFile))) return { dlx, install };
+      }
+    }
+    if (dir === path.dirname(dir)) break;
   }
-  if (
-    (await exists(path.join(cwd, "bun.lock"))) ||
-    (await exists(path.join(cwd, "bun.lockb")))
-  ) {
-    return { dlx: ["bunx"], install: ["bun", "add"] };
-  }
-  return { dlx: ["npx", "--yes"], install: ["npm", "install"] };
+  return { dlx: npx, install: ["npm", "install"] };
 }
 
 export async function loadProject(cwd: string): Promise<Project> {
@@ -158,23 +176,33 @@ async function listFiles(dir: string, root = dir): Promise<string[]> {
   return files.flat();
 }
 
+// Levels the throwaway project sits below its temporary directory, so paths
+// like `../../packages/ui` in its config stay inside that directory.
+const NESTING = 8;
+
 // Runs the real shadcn CLI against a throwaway copy of the project's config, so
 // the files match what `shadcn add` writes here: same aliases, transforms and paths.
 export async function renderVersion(project: Project, itemUrl: string) {
-  const dir = await mkdtemp(path.join(tmpdir(), "diagramcn-"));
+  const root = await mkdtemp(path.join(tmpdir(), "diagramcn-"));
+  const dir = path.join(root, ...Array<string>(NESTING).fill("_"));
 
   try {
+    await mkdir(dir, { recursive: true });
     for (const file of project.configFiles) {
       const source = path.join(project.cwd, file);
       if (!(await exists(source))) continue;
-      await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
-      await cp(source, path.join(dir, file));
+      const target = path.join(dir, file);
+      if (path.relative(root, target).startsWith("..")) {
+        throw new Error(`${file} is too far outside the project to sync`);
+      }
+      await mkdir(path.dirname(target), { recursive: true });
+      await cp(source, target);
     }
     for (const layoutDir of project.layoutDirs) {
       await mkdir(path.join(dir, layoutDir), { recursive: true });
     }
 
-    const copied = new Set(await listFiles(dir));
+    const copied = new Set(await listFiles(root));
 
     await run(
       [...project.dlx, "shadcn@latest", "add", itemUrl, "--yes", "--overwrite"],
@@ -182,12 +210,19 @@ export async function renderVersion(project: Project, itemUrl: string) {
     );
 
     const files = new Map<string, string>();
-    for (const file of await listFiles(dir)) {
+    for (const file of await listFiles(root)) {
       if (copied.has(file)) continue;
-      files.set(file, await readFile(path.join(dir, file), "utf8"));
+      const full = path.join(root, file);
+      const relative = path.relative(dir, full);
+      if (relative.startsWith("..")) {
+        throw new Error(
+          `This project's config puts ${relative} outside of it. Run sync in the package that holds the component, e.g. --cwd packages/ui.`,
+        );
+      }
+      files.set(relative, await readFile(full, "utf8"));
     }
     return files;
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
   }
 }

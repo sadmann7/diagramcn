@@ -144,6 +144,24 @@ describe("describeRequirements", () => {
     assert.deepEqual(result.missing.dependencies, ["@radix-ui/react-slot"]);
   });
 
+  test("against git history, names the registry items the new version uses", () => {
+    const { lines } = describeRequirements(
+      changes({
+        complete: false,
+        requires: {
+          dependencies: [],
+          devDependencies: [],
+          registryDependencies: ["button", "label"],
+          envVars: [],
+        },
+      }),
+      new Set(),
+    );
+    assert.deepEqual(lines, [
+      "  · uses button, label, add any you don't have with shadcn add",
+    ]);
+  });
+
   test("reports nothing it can't know", () => {
     const result = describeRequirements(
       changes({ complete: false, requires: null }),

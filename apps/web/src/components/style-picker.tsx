@@ -116,6 +116,7 @@ export function StylePicker({ value, allowAll, className }: StylePickerProps) {
         option.value === other.value
       }
       disabled={isPending}
+      autoHighlight
     >
       <ComboboxTrigger
         aria-label="shadcn style"

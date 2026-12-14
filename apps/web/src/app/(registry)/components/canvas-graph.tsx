@@ -285,6 +285,15 @@ export function CanvasGraph({
     return () => observer.disconnect();
   }, [instance]);
 
+  function onKeyDown(event: React.KeyboardEvent) {
+    if (event.key === "Escape") onSelect(null);
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const node = (event.target as HTMLElement).closest<HTMLElement>(
+      ".react-flow__node",
+    );
+    if (node?.dataset.id) onSelect(node.dataset.id);
+  }
+
   return (
     <div ref={containerRef} className="size-full">
       <ReactFlow
@@ -296,8 +305,10 @@ export function CanvasGraph({
         onEdgesChange={onEdgesChange}
         onNodeClick={(_, node) => onSelect(node.id)}
         onPaneClick={() => onSelect(null)}
+        onKeyDown={onKeyDown}
         colorMode={resolvedTheme === "dark" ? "dark" : "light"}
         nodesConnectable={false}
+        deleteKeyCode={null}
         fitView
         fitViewOptions={fitViewOptions}
         minZoom={0.2}

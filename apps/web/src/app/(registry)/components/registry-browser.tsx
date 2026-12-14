@@ -7,7 +7,8 @@ import * as React from "react";
 
 import type { BrowseItem, BrowseRegistry } from "@/lib/registry/browse";
 
-const MAX_VISIBLE_REGISTRIES = 60;
+// The directory has hundreds of registries, and some list 20,000 items.
+const MAX_VISIBLE = 300;
 
 type Loadable<T> =
   | { status: "loading" }
@@ -66,14 +67,12 @@ export function RegistryBrowser({
   const filteredRegistries = React.useMemo(() => {
     if (registries.status !== "ready") return [];
     const query = registryQuery.trim().toLowerCase();
-    return registries.data
-      .filter(
-        (registry) =>
-          !query ||
-          registry.namespace.toLowerCase().includes(query) ||
-          registry.description?.toLowerCase().includes(query),
-      )
-      .slice(0, MAX_VISIBLE_REGISTRIES);
+    return registries.data.filter(
+      (registry) =>
+        !query ||
+        registry.namespace.toLowerCase().includes(query) ||
+        registry.description?.toLowerCase().includes(query),
+    );
   }, [registries, registryQuery]);
 
   const filteredItems = React.useMemo(() => {
@@ -104,7 +103,7 @@ export function RegistryBrowser({
             className="h-8"
           />
         </div>
-        <ul className="h-80 overflow-y-auto p-1">
+        <ul className="h-48 overflow-y-auto p-1 md:h-80">
           {registries.status === "loading" ? (
             <BrowserStatus>
               <Loader className="size-4 animate-spin" />
@@ -114,7 +113,7 @@ export function RegistryBrowser({
           ) : filteredRegistries.length === 0 ? (
             <BrowserStatus>No registries match.</BrowserStatus>
           ) : (
-            filteredRegistries.map((registry) => (
+            filteredRegistries.slice(0, MAX_VISIBLE).map((registry) => (
               <li key={registry.namespace}>
                 <button
                   type="button"
@@ -143,6 +142,7 @@ export function RegistryBrowser({
               </li>
             ))
           )}
+          <BrowserMore count={filteredRegistries.length} noun="registries" />
         </ul>
       </div>
       <div className="flex min-w-0 flex-col">
@@ -155,7 +155,7 @@ export function RegistryBrowser({
             className="h-8"
           />
         </div>
-        <ul className="h-80 overflow-y-auto p-1">
+        <ul className="h-48 overflow-y-auto p-1 md:h-80">
           {items.status === "loading" ? (
             <BrowserStatus>
               <Loader className="size-4 animate-spin" />
@@ -168,7 +168,7 @@ export function RegistryBrowser({
           ) : filteredItems.length === 0 ? (
             <BrowserStatus>No items match.</BrowserStatus>
           ) : (
-            filteredItems.map((item) => {
+            filteredItems.slice(0, MAX_VISIBLE).map((item) => {
               const specifier = `${namespace}/${item.name}`;
               const isAdded = specifiers.includes(specifier);
 
@@ -213,9 +213,20 @@ export function RegistryBrowser({
               );
             })
           )}
+          <BrowserMore count={filteredItems.length} noun="items" />
         </ul>
       </div>
     </div>
+  );
+}
+
+function BrowserMore({ count, noun }: { count: number; noun: string }) {
+  if (count <= MAX_VISIBLE) return null;
+  return (
+    <li className="p-2 text-center text-xs text-muted-foreground">
+      Showing {MAX_VISIBLE} of {count.toLocaleString("en-US")} {noun}. Search to
+      find the rest.
+    </li>
   );
 }
 

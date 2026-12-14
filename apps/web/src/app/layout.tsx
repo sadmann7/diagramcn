@@ -86,8 +86,8 @@ export default function RootLayout({ children }: React.PropsWithChildren) {
             </main>
           </div>
           <TailwindIndicator />
+          <Toaster className="toaster group font-sans!" />
         </ThemeProvider>
-        <Toaster />
       </body>
     </html>
   );

@@ -196,7 +196,7 @@ export function CanvasBuilder({
           </h1>
           <p className="text-sm text-balance text-muted-foreground">
             {savedId
-              ? "This link always installs these exact items. Editing it starts a new canvas."
+              ? "This link always installs the same items. Editing it starts a new canvas."
               : "Mix items from any shadcn registry, see where they clash, then install them together."}
           </p>
         </div>
@@ -322,7 +322,7 @@ export function CanvasBuilder({
           <CanvasStatus>
             {isStale
               ? "Resolving..."
-              : "Add items from the left. Everything they pull in shows up here, with conflicts in red."}
+              : "Add items to start. Everything they pull in shows up here, with conflicts in red."}
           </CanvasStatus>
         )}
         {isStale && result ? (
@@ -433,7 +433,7 @@ function AddItems({ specifiers, shadcnStyle, onAdd }: AddItemsProps) {
         Browse registries
       </Button>
       <Dialog open={isBrowsing} onOpenChange={setIsBrowsing}>
-        <DialogContent className="sm:max-w-3xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Browse registries</DialogTitle>
             <DialogDescription>
@@ -640,6 +640,9 @@ function PlanPanel({
             }
           />
         )}
+        <p className="text-xs text-muted-foreground">
+          @shadcn items install in the style in your components.json.
+        </p>
         <div className="flex flex-wrap gap-2">
           <ShareButton
             specifiers={specifiers}
@@ -665,15 +668,17 @@ function PlanPanel({
         </div>
       </PanelSection>
 
-      <PanelSection title="Keep it in sync" className="border-b-0">
-        <InstallCommand
-          command={`diagramcn sync ${specifiers.map(getShellSpecifier).join(" ")}`}
-        />
-        <p className="text-xs text-muted-foreground">
-          Later, this pulls upstream changes from every registry into your
-          copies and keeps your edits.
-        </p>
-      </PanelSection>
+      {hasUnresolved ? null : (
+        <PanelSection title="Keep it in sync" className="border-b-0">
+          <InstallCommand
+            command={`diagramcn sync ${specifiers.map(getShellSpecifier).join(" ")}`}
+          />
+          <p className="text-xs text-muted-foreground">
+            Later, this pulls upstream changes from every registry into your
+            copies and keeps your edits.
+          </p>
+        </PanelSection>
+      )}
     </div>
   );
 }

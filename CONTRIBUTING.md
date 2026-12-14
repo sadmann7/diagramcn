@@ -6,11 +6,11 @@ If you have any questions, feel free to reach out to [@sadmann17](https://x.com/
 
 ## Project Structure
 
-- `src/app/(registry)`: the registry input, the diagram page and its components.
-- `src/app/api`: `registry` fetches a registry item, `generate` turns one into a Mermaid diagram.
-- `src/lib`: command parsing, the registry schema, and the JSON-to-diagram code (`json-parser`, `traverse`, `diagram`).
-- `src/hooks`: diagram and registry state.
-- `src/components/ui`: shadcn/ui primitives.
+- `apps/web`: the site. `src/app/(registry)` has the item, canvas and changes pages, `src/lib/registry` fetches and resolves items, and `src/lib/tracking` stores and compares their versions.
+- `packages/cli`: the `diagramcn` CLI.
+- `packages/db`: the Drizzle schema, client and migrations.
+- `packages/ui`: shadcn/ui components.
+- `packages/config`: shared TypeScript config.
 
 ## Getting started
 
@@ -39,12 +39,13 @@ pnpm install
 pnpm dev
 ```
 
-The Mermaid view calls OpenAI, so set `OPENAI_API_KEY` in `.env.local` to use it. The JSON diagram works without it.
+Version history, sync and saved canvases need Postgres; everything else works without it. The [README](README.md#change-tracking) covers setting it up.
 
 ### Check your changes
 
 ```shell
 pnpm check
+pnpm test
 pnpm build
 ```
 
@@ -69,13 +70,13 @@ When committing your changes, use the following format:
 - `ci` : continuous integration changes
 
 **Scope:**
-Scope your commit to the part of the codebase that is affected, for example `diagram`, `mermaid`, `registry`, `api`, `hooks`, `ui`, `ci`, or `deps`.
+Scope your commit to the part of the codebase that is affected, for example `web`, `canvas`, `tracking`, `cli`, `db`, `ui`, `ci`, or `deps`.
 
 Examples:
 
 ```shell
 git commit -m "fix(registry): accept namespaced items in the add command"
-git commit -m "feat(diagram): collapse every node from the toolbar"
+git commit -m "feat(canvas): collapse every item from the toolbar"
 ```
 
 ### Create a pull request

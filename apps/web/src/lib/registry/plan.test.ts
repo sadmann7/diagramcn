@@ -51,6 +51,33 @@ describe("createInstallPlan", () => {
   });
 });
 
+describe("createInstallPlan across items", () => {
+  test("stays fast when imports compare long paths", () => {
+    const graph = createGraph(
+      Array.from({ length: 60_000 }, (_, i) => `import"@/${i}/x";`).join(""),
+    );
+    const [node] = graph.nodes;
+    assert.ok(node?.item);
+    const folders = "b/".repeat(9000);
+    graph.nodes.push({
+      ...node,
+      id: "other",
+      item: {
+        ...node.item,
+        files: Array.from({ length: 50 }, (_, index) => ({
+          path: `${index}/${folders}x.ts`,
+          type: "registry:lib" as const,
+          content: "",
+        })),
+      },
+    });
+
+    const start = performance.now();
+    createInstallPlan(graph);
+    assert.ok(performance.now() - start < 3000);
+  });
+});
+
 describe("getImportSpecifiers", () => {
   test("finds every kind of import", () => {
     assert.deepEqual(

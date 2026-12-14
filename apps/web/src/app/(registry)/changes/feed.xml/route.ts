@@ -78,6 +78,12 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const namespace = getNamespace(searchParams.get("namespace")?.trim());
   const query = searchParams.get("q")?.trim();
+  if (!namespace && searchParams.get("namespace")?.trim()) {
+    return new Response("Pass a namespace as @name, e.g. ?namespace=@magicui", {
+      status: 400,
+    });
+  }
+
   const requestedStyle = searchParams.get("style");
   const style = isShadcnStyle(requestedStyle) ? requestedStyle : undefined;
 
@@ -95,7 +101,7 @@ export async function GET(req: Request) {
     }
     specifiers = followed.specifiers;
     title = `diagramcn: changes to ${followed.roots.join(", ")}`;
-    description = `Changes to ${followed.roots.join(", ")} and the ${specifiers.length - followed.roots.length} items they depend on.`;
+    description = `Changes to ${followed.roots.join(", ")}${followed.dependencyLabel}.`;
     link = `${SITE_URL}/changes?q=${encodeURIComponent(followed.roots.join(" "))}`;
   } else if (namespace) {
     title = `diagramcn: ${namespace} changes`;

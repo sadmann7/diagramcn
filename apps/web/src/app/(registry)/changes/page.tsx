@@ -122,9 +122,8 @@ export default async function ChangesPage({ searchParams }: ChangesPageProps) {
           Following{" "}
           <span className="font-mono text-foreground">
             {followed.roots.join(", ")}
-          </span>{" "}
-          and the {followed.specifiers.length - followed.roots.length} items
-          they depend on.{" "}
+          </span>
+          {followed.dependencyLabel}.{" "}
           <Link
             href={getChangesHref({ style: styleParam })}
             className="underline underline-offset-4"

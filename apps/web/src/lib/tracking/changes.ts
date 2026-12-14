@@ -36,11 +36,14 @@ export function formatChangeCursor({ fetchedAt, snapshotId }: ChangeCursor) {
 
 export function parseChangeCursor(value: string): ChangeCursor | undefined {
   const [, fetchedAt, snapshotId] =
-    value.match(/^(\d{4}-\d{2}-\d{2}T[\d:.]+Z)_(\w+)$/) ?? [];
-  if (!fetchedAt || !snapshotId || Number.isNaN(Date.parse(fetchedAt))) {
-    return undefined;
-  }
-  return { fetchedAt, snapshotId };
+    value.match(/^([12]\d{3}-\d{2}-\d{2}T[\d:.]+Z)_(\w+)$/) ?? [];
+  if (!fetchedAt || !snapshotId) return undefined;
+
+  // `Date` rolls February 30 over to March, which Postgres rejects.
+  const date = new Date(fetchedAt);
+  return !Number.isNaN(date.getTime()) && date.toISOString() === fetchedAt
+    ? { fetchedAt, snapshotId }
+    : undefined;
 }
 
 export interface ChangesFilter {
@@ -163,10 +166,19 @@ export async function getFollowedSpecifiers(query: string, style?: string) {
   const result = await inspectRegistry(query, style);
   if (!result) return null;
 
+  const specifiers = result.graph.nodes
+    .filter((node) => node.item)
+    .map((node) => node.specifier);
+  const roots = new Set(result.specifiers);
+  const count = specifiers.filter((specifier) => !roots.has(specifier)).length;
+
   return {
     roots: result.specifiers,
-    specifiers: result.graph.nodes
-      .filter((node) => node.item)
-      .map((node) => node.specifier),
+    specifiers,
+    /** `@acme/a, @acme/b and 3 registry dependencies`, for display. */
+    dependencyLabel:
+      count === 0
+        ? ""
+        : ` and ${count} registry ${count === 1 ? "dependency" : "dependencies"}`,
   };
 }

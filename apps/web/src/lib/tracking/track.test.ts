@@ -58,6 +58,12 @@ describe("tracking", { skip: !db && "DATABASE_URL is not set" }, () => {
     assert.ok(item.lastCheckedAt! > before.lastCheckedAt!);
   });
 
+  test("ignores cursors Postgres can't read", () => {
+    for (const time of ["2026-02-30", "0000-01-01", "9999-99-99"]) {
+      assert.equal(parseChangeCursor(`${time}T00:00:00.000Z_abc`), undefined);
+    }
+  });
+
   test("leaves tracked items to the crawl on page views", async () => {
     const headers = new Headers({ "x-forwarded-for": namespace });
     await trackNodes([createNode("viewed", "new")], headers);

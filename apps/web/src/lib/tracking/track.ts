@@ -125,19 +125,26 @@ export async function recordNode(
  * Records a crawled node. One that can't be stored counts as a failed check,
  * since an item that's never marked as checked stays first in the queue.
  */
-export async function recordCheck(node: ResolvedNode, db: Db) {
+export async function recordCheck(
+  node: ResolvedNode,
+  db: Db,
+): Promise<RecordResult> {
   return recordNode(node, db).catch((error: unknown) => {
     console.error(`Failed to record ${node.specifier}:`, error);
     return recordNode(
       { ...node, item: null, error: "This version couldn't be stored" },
       db,
-    );
+    ).catch(() => "failed" as const);
   });
 }
 
 // Third-party registries serve whatever they like under any name or URL, and
 // every stored item is crawled from then on.
 const TRACK_LIMIT = { limit: 200, windowMs: 10 * 60 * 1000 };
+
+function getIsThirdParty(node: ResolvedNode) {
+  return node.namespace !== SHADCN_NAMESPACE;
+}
 
 /**
  * Starts tracking the items a page view resolved. Tracked ones are left to
@@ -171,16 +178,14 @@ export async function trackNodes(
     (node) => !trackedKeys.has(`${node.style}\n${node.specifier}`),
   );
 
-  const isThirdParty = (node: ResolvedNode) =>
-    node.namespace !== SHADCN_NAMESPACE;
-  const cost = added.filter(isThirdParty).length;
+  const cost = added.filter(getIsThirdParty).length;
   const canTrackThirdParty =
     cost === 0 ||
     (await checkRateLimit(headers, "track-items", { ...TRACK_LIMIT, cost })).ok;
 
   await Promise.all(
     added
-      .filter((node) => canTrackThirdParty || !isThirdParty(node))
+      .filter((node) => canTrackThirdParty || !getIsThirdParty(node))
       .map((node) =>
         recordNode(node).catch((error: unknown) => {
           console.error(`Failed to record ${node.specifier}:`, error);
@@ -196,6 +201,8 @@ const SEEDED_STYLES = shadcnStyles
   .filter((name) => !TAILWIND_V3_STYLES.has(name));
 
 const MAX_NAME_LENGTH = 256;
+// One index per registry, so this rarely hits the same host twice at once.
+const SEED_CONCURRENCY = 8;
 
 async function listTrackableItems(namespace: string, style?: string) {
   const registryItems = await listRegistryItems(namespace, style, {
@@ -212,9 +219,9 @@ async function listTrackableItems(namespace: string, style?: string) {
 async function seedShadcnItems(db: Db) {
   let seeded = 0;
 
-  for (const style of SEEDED_STYLES) {
+  await mapWithConcurrency(SEEDED_STYLES, SEED_CONCURRENCY, async (style) => {
     const shadcnItems = await listTrackableItems(SHADCN_NAMESPACE, style);
-    if (shadcnItems.length === 0) continue;
+    if (shadcnItems.length === 0) return;
 
     const inserted = await db
       .insert(items)
@@ -229,7 +236,7 @@ async function seedShadcnItems(db: Db) {
       .onConflictDoNothing()
       .returning({ id: items.id });
     seeded += inserted.length;
-  }
+  });
 
   return seeded;
 }
@@ -251,10 +258,10 @@ async function seedFollowedRegistries(db: Db) {
     );
 
   let seeded = 0;
-  for (const { namespace } of rows) {
-    if (!namespace) continue;
+  await mapWithConcurrency(rows, SEED_CONCURRENCY, async ({ namespace }) => {
+    if (!namespace) return;
     const registryItems = await listTrackableItems(namespace);
-    if (registryItems.length === 0) continue;
+    if (registryItems.length === 0) return;
 
     const inserted = await db
       .insert(items)
@@ -268,7 +275,7 @@ async function seedFollowedRegistries(db: Db) {
       .onConflictDoNothing()
       .returning({ id: items.id });
     seeded += inserted.length;
-  }
+  });
 
   return seeded;
 }

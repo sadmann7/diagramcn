@@ -174,27 +174,34 @@ function append<K, V>(map: Map<K, V[]>, key: K, value: V) {
 // with thousands from comparing each file with every other.
 const MAX_IMPORT_CANDIDATES = 50;
 
+interface ImportCandidate {
+  file: PlannedFile;
+  folders: Set<string>;
+}
+
 function appendCandidate(
-  map: Map<string, PlannedFile[]>,
+  map: Map<string, ImportCandidate[]>,
   key: string,
-  file: PlannedFile,
+  candidate: ImportCandidate,
 ) {
   if ((map.get(key)?.length ?? 0) < MAX_IMPORT_CANDIDATES) {
-    append(map, key, file);
+    append(map, key, candidate);
   }
 }
 
 // Registry files import through their author's aliases (`@/registry/new-york/ui/button`),
 // so imports match on trailing path segments rather than exact paths.
 function linkImports(files: PlannedFile[]) {
-  const byStem = new Map<string, PlannedFile[]>();
-  const byItemStem = new Map<string, PlannedFile[]>();
+  const byStem = new Map<string, ImportCandidate[]>();
+  const byItemStem = new Map<string, ImportCandidate[]>();
   for (const file of files) {
     const stem = getStem(file.path);
-    const folder = stem === "index" ? file.path.split("/").at(-2) : null;
+    const folders = file.path.split("/").slice(0, -1);
+    const folder = stem === "index" ? folders.at(-1) : null;
+    const candidate = { file, folders: new Set(folders) };
     for (const key of folder ? [stem, folder] : [stem]) {
-      appendCandidate(byStem, key, file);
-      appendCandidate(byItemStem, `${file.itemId}\n${key}`, file);
+      appendCandidate(byStem, key, candidate);
+      appendCandidate(byItemStem, `${file.itemId}\n${key}`, candidate);
     }
   }
 
@@ -221,17 +228,17 @@ function linkImports(files: PlannedFile[]) {
       if (!stem) continue;
 
       const candidates = (byStem.get(stem) ?? []).filter(
-        (candidate) => candidate !== file,
+        (candidate) => candidate.file !== file,
       );
       const best =
         byItemStem
           .get(`${file.itemId}\n${stem}`)
-          ?.find((candidate) => candidate !== file) ??
+          ?.find((candidate) => candidate.file !== file) ??
         candidates.find(
-          (candidate) => parent && candidate.path.includes(`/${parent}/`),
+          (candidate) => parent && candidate.folders.has(parent),
         ) ??
         candidates[0];
-      if (best) imports.add(getPlannedFileId(best));
+      if (best) imports.add(getPlannedFileId(best.file));
     }
 
     file.imports = [...imports];
@@ -275,7 +282,8 @@ const riskPatterns: {
     detail: "Imports fs and can read or write files on the server.",
   },
   {
-    pattern: /[A-Za-z0-9+/=]{400,}/,
+    // The lookbehind tries each run once, so near misses stay linear.
+    pattern: /(?<![A-Za-z0-9+/=])[A-Za-z0-9+/=]{400,}/,
     severity: "warning",
     title: "Large encoded blob",
     detail:

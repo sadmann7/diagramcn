@@ -162,11 +162,10 @@ async function resolveNode(
   options: Required<ResolveOptions>,
 ): Promise<ResolvedNode> {
   let url: string | null = null;
-  let namespace: string | null = null;
-  const style =
-    parseNamespacedSpecifier(specifier)?.namespace === SHADCN_NAMESPACE
-      ? options.shadcnStyle
-      : "";
+  let namespace = isUrlSpecifier(specifier)
+    ? null
+    : (parseNamespacedSpecifier(specifier)?.namespace ?? null);
+  const style = namespace === SHADCN_NAMESPACE ? options.shadcnStyle : "";
 
   try {
     ({ url, namespace } = await resolveSpecifierUrl(specifier, options));

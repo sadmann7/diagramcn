@@ -596,10 +596,19 @@ export function createInstallPlan(graph: ResolvedGraph): InstallPlan {
   const declared = new Set(
     [...dependencies, ...devDependencies].map((dependency) => dependency.name),
   );
+  const shadcnIds = new Set(
+    nodes
+      .filter((node) => node.namespace === SHADCN_NAMESPACE)
+      .map((node) => node.id),
+  );
   const undeclared = new Map<string, Set<string>>();
   for (const file of files) {
     for (const packageName of file.packages) {
-      if (declared.has(packageName) || getIsImplicitPackage(packageName)) {
+      if (
+        declared.has(packageName) ||
+        getIsImplicitPackage(packageName) ||
+        (shadcnIds.has(file.itemId) && stylePackages.has(packageName))
+      ) {
         continue;
       }
       undeclared.set(
@@ -660,6 +669,14 @@ const implicitPackages = new Set([
   "tailwind-merge",
   "class-variance-authority",
   "lucide-react",
+]);
+
+// `shadcn init` installs the style's library, so `@shadcn` items leave it out.
+const stylePackages = new Set([
+  "@base-ui/react",
+  "@ui-sdk/react",
+  "radix-ui",
+  "react-aria-components",
 ]);
 
 function getIsImplicitPackage(name: string) {

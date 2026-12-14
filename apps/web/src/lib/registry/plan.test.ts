@@ -5,7 +5,10 @@ import type { ResolvedGraph } from "@/lib/registry/resolve";
 
 import { createInstallPlan, getImportSpecifiers } from "@/lib/registry/plan";
 
-function createGraph(content: string): ResolvedGraph {
+function createGraph(
+  content: string,
+  namespace: string | null = null,
+): ResolvedGraph {
   return {
     roots: ["item"],
     edges: [],
@@ -16,7 +19,7 @@ function createGraph(content: string): ResolvedGraph {
         id: "item",
         specifier: "https://example.com/item.json",
         url: "https://example.com/item.json",
-        namespace: null,
+        namespace,
         depth: 0,
         style: "",
         error: null,
@@ -72,5 +75,16 @@ describe("createInstallPlan", () => {
       (finding) => finding.title === "Network requests",
     );
     assert.equal(finding?.detail, "Sends requests to api.acme.com.");
+  });
+
+  test("only expects @shadcn items to leave out their style's library", () => {
+    const getUndeclared = (namespace: string) =>
+      createInstallPlan(
+        createGraph('import { Dialog } from "radix-ui"', namespace),
+      ).findings.filter((finding) => finding.title === "Undeclared dependency")
+        .length;
+
+    assert.equal(getUndeclared("@shadcn"), 0);
+    assert.equal(getUndeclared("@acme"), 1);
   });
 });

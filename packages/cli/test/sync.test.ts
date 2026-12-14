@@ -224,6 +224,38 @@ describe("syncItem", () => {
     assert.equal(await read(FILE), rendered.h25?.[FILE]);
   });
 
+  test("skips an old version shadcn can't install", async () => {
+    const { sync, read, context, output } = await setup({
+      local: { [FILE]: v2 },
+    });
+    const { render } = context.source;
+    context.source.render = async (version) => {
+      if (version.id === "v1") throw new Error("shadcn exited with 1");
+      return render(version);
+    };
+
+    const result = await sync();
+
+    assert.equal(result.attention, 0);
+    assert.equal(await read(FILE), v3);
+    assert.ok(output.some((line) => line.includes("skipped 1 version")));
+  });
+
+  test("asks before guessing when the skipped version could be yours", async () => {
+    const { sync, read, context } = await setup({ local: { [FILE]: edited } });
+    const { render } = context.source;
+    context.source.render = async (version) => {
+      if (version.id === "v1") throw new Error("shadcn exited with 1");
+      return render(version);
+    };
+
+    const result = await sync();
+
+    assert.equal(result.attention, 1);
+    assert.equal(await read(FILE), edited);
+    assert.deepEqual(context.lock.items, {});
+  });
+
   test("uses the locked version instead of detecting", async () => {
     // Matches v1 exactly, but the lock says v2 was installed.
     const { sync, read } = await setup({

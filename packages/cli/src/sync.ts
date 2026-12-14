@@ -90,25 +90,6 @@ export function getDistance(rendered: Files, local: Files) {
   return distance;
 }
 
-async function mapLimit<T, R>(
-  values: T[],
-  limit: number,
-  fn: (value: T) => Promise<R>,
-) {
-  const results: R[] = [];
-  let next = 0;
-  async function worker() {
-    while (next < values.length) {
-      const index = next++;
-      results[index] = await fn(values[index] as T);
-    }
-  }
-  await Promise.all(
-    Array.from({ length: Math.min(limit, values.length) }, worker),
-  );
-  return results;
-}
-
 export interface FilePlan {
   /** Files to write, with their new content. */
   writes: [string, string][];
@@ -217,25 +198,53 @@ export async function syncItem(
     if (versions.length > 1) {
       log(`  comparing your files with ${versions.length} versions...`);
     }
-    const rendered = await mapLimit(versions, RENDER_CONCURRENCY, render);
-    const paths = new Set(rendered.flatMap((files) => [...files.keys()]));
-    const local = await readLocalFiles(cwd, paths);
 
-    if (local.size === 0) {
+    // Newest first, stopping at an exact match. A batch at a time, since
+    // most projects are on a recent version.
+    let best = Number.POSITIVE_INFINITY;
+    let isInstalled = false;
+    let skipped = 0;
+    for (
+      let start = 0;
+      start < versions.length && best > 0;
+      start += RENDER_CONCURRENCY
+    ) {
+      const batch = versions.slice(start, start + RENDER_CONCURRENCY);
+      const rendered = await Promise.all(
+        batch.map((version) =>
+          render(version).catch((error: unknown) => {
+            // Nothing can sync without the latest; an old one may just be broken.
+            if (version.id === latest.id) throw error;
+            skipped++;
+            return null;
+          }),
+        ),
+      );
+
+      for (const [index, files] of rendered.entries()) {
+        if (!files) continue;
+        const local = await readLocalFiles(cwd, files.keys());
+        if (local.size === 0) continue;
+        isInstalled = true;
+        const distance = getDistance(files, local);
+        if (distance < best) {
+          best = distance;
+          base = batch[index];
+        }
+      }
+    }
+
+    if (skipped > 0) {
+      log(
+        `  skipped ${pluralize(skipped, "version", "versions")} shadcn couldn't install`,
+      );
+    }
+
+    if (!isInstalled) {
       log(
         `  not installed. Add it first: shadcn add ${specifier.replace(/^@shadcn\//, "")}`,
       );
       return result;
-    }
-
-    // Ties go to the newest version, since versions are newest first.
-    let best = Number.POSITIVE_INFINITY;
-    for (const [index, files] of rendered.entries()) {
-      const distance = getDistance(files, local);
-      if (distance < best) {
-        best = distance;
-        base = versions[index];
-      }
     }
 
     const lines = pluralize(best, "line differs", "lines differ");
@@ -251,6 +260,17 @@ export async function syncItem(
       );
       log(
         "    Otherwise this is an older version diagramcn doesn't have, and merging could drop upstream changes.",
+      );
+      result.attention = 1;
+      return result;
+    }
+
+    if (best > 0 && skipped > 0 && !adopt) {
+      log(
+        `  ! no exact match (closest: ${base ? formatDate(base.fetchedAt) : "none"}, ${lines}), and a skipped version may be the one you installed.`,
+      );
+      log(
+        "    Try again, or run with --adopt if those differences are your own edits.",
       );
       result.attention = 1;
       return result;

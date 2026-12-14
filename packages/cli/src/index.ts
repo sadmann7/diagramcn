@@ -25,7 +25,7 @@ Arguments:
 Options:
   --dry-run          Show what would change without writing files
   --adopt            When your files differ from every known version, treat
-                     the differences as your edits to the latest version
+                     the differences as your edits to the closest one
   --cwd <dir>        Project directory (default: current directory)
   --server <url>     diagramcn server (default: ${DEFAULT_SERVER})
   -h, --help         Show this help

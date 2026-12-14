@@ -10,6 +10,15 @@ import type { BrowseItem, BrowseRegistry } from "@/lib/registry/browse";
 // The directory has hundreds of registries, and some list 20,000 items.
 const MAX_VISIBLE = 300;
 
+/** Matches every word in any order, so `arrow left` finds `arrow-left`. */
+function createMatcher(query: string) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return (name: string, description: string | null) => {
+    const text = `${name} ${description ?? ""}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  };
+}
+
 type Loadable<T> =
   | { status: "loading" }
   | { status: "error"; message: string }
@@ -66,24 +75,16 @@ export function RegistryBrowser({
 
   const filteredRegistries = React.useMemo(() => {
     if (registries.status !== "ready") return [];
-    const query = registryQuery.trim().toLowerCase();
-    return registries.data.filter(
-      (registry) =>
-        !query ||
-        registry.namespace.toLowerCase().includes(query) ||
-        registry.description?.toLowerCase().includes(query),
+    const matches = createMatcher(registryQuery);
+    return registries.data.filter((registry) =>
+      matches(registry.namespace, registry.description),
     );
   }, [registries, registryQuery]);
 
   const filteredItems = React.useMemo(() => {
     if (items.status !== "ready") return [];
-    const query = itemQuery.trim().toLowerCase();
-    return items.data.filter(
-      (item) =>
-        !query ||
-        item.name.toLowerCase().includes(query) ||
-        item.description?.toLowerCase().includes(query),
-    );
+    const matches = createMatcher(itemQuery);
+    return items.data.filter((item) => matches(item.name, item.description));
   }, [items, itemQuery]);
 
   const onNamespaceSelect = React.useCallback((next: string) => {
@@ -176,9 +177,11 @@ export function RegistryBrowser({
                 <li key={item.name}>
                   <button
                     type="button"
-                    disabled={isAdded}
-                    onClick={() => onAdd(specifier)}
-                    className="group flex w-full items-center gap-3 rounded-sm px-2 py-1.5 text-left hover:bg-accent disabled:opacity-60 disabled:hover:bg-transparent"
+                    aria-disabled={isAdded}
+                    onClick={() => {
+                      if (!isAdded) onAdd(specifier);
+                    }}
+                    className="group flex w-full items-center gap-3 rounded-sm px-2 py-1.5 text-left hover:bg-accent aria-disabled:opacity-60 aria-disabled:hover:bg-transparent"
                   >
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="flex items-baseline gap-2">

@@ -28,6 +28,11 @@ const NODE_WIDTH = 240;
 const COLUMN_GAP = 120;
 const ROW_HEIGHT = 110;
 const MAX_ROWS = 6;
+// The default text says Delete removes a node, which is off here.
+const ariaLabelConfig = {
+  "node.a11yDescription.default":
+    "Press enter or space to show this item's details, and escape to close them.",
+};
 const fitViewOptions = { padding: 0.15, maxZoom: 1 };
 
 // One accent per registry, so items from the same one read as a group.
@@ -309,6 +314,9 @@ export function CanvasGraph({
         colorMode={resolvedTheme === "dark" ? "dark" : "light"}
         nodesConnectable={false}
         deleteKeyCode={null}
+        edgesFocusable={false}
+        selectNodesOnDrag={false}
+        ariaLabelConfig={ariaLabelConfig}
         fitView
         fitViewOptions={fitViewOptions}
         minZoom={0.2}

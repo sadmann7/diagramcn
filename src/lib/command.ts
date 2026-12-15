@@ -28,6 +28,12 @@ export function parseRegistryCommand(command: string): string | null {
   return null;
 }
 
+export function getShellArgument(value: string) {
+  return /^[\w@%+=:,./-]+$/.test(value)
+    ? value
+    : `'${value.replaceAll("'", "'\\''")}'`;
+}
+
 export function getPackageManagerCommands(packageManager: string) {
   switch (packageManager) {
     case "npm":

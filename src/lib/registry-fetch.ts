@@ -1,5 +1,6 @@
-import { lookup } from "node:dns/promises";
-import { BlockList, isIP } from "node:net";
+import dns from "node:dns";
+import { BlockList, isIP, type LookupFunction } from "node:net";
+import { Agent, type Dispatcher, fetch, type Response } from "undici";
 
 const MAX_REDIRECTS = 3;
 const MAX_RESPONSE_BYTES = 1024 * 1024;
@@ -45,7 +46,50 @@ export class RegistryFetchError extends Error {
   }
 }
 
-async function assertPublicUrl(url: URL) {
+function isPrivateAddress(address: string, family: number) {
+  return privateAddresses.check(address, family === 6 ? "ipv6" : "ipv4");
+}
+
+function publicAddressError() {
+  return new RegistryFetchError(
+    "Registry URLs must point to a public address",
+    400,
+  );
+}
+
+const publicLookup: LookupFunction = (hostname, options, callback) => {
+  dns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
+    if (error) {
+      callback(error, "");
+      return;
+    }
+
+    const [first] = addresses;
+    if (
+      !first ||
+      addresses.some(({ address, family }) => isPrivateAddress(address, family))
+    ) {
+      callback(publicAddressError(), "");
+      return;
+    }
+
+    if (options.all) {
+      callback(null, addresses);
+    } else {
+      callback(null, first.address, first.family);
+    }
+  });
+};
+
+// Checking addresses in the connect lookup, not before the fetch, means a
+// host can't resolve public for the check and private for the connection.
+export function createRegistryAgent() {
+  return new Agent({ connect: { lookup: publicLookup } });
+}
+
+const registryAgent = createRegistryAgent();
+
+function assertPublicUrl(url: URL) {
   if (url.protocol !== "https:") {
     throw new RegistryFetchError("Registry URLs must use https", 400);
   }
@@ -58,31 +102,26 @@ async function assertPublicUrl(url: URL) {
   }
 
   const hostname = url.hostname.replace(/^\[|\]$/g, "");
-  let addresses: { address: string; family: number }[];
+  const family = isIP(hostname);
+  if (family && isPrivateAddress(hostname, family)) {
+    throw publicAddressError();
+  }
+}
 
-  if (isIP(hostname)) {
-    addresses = [{ address: hostname, family: isIP(hostname) }];
-  } else {
-    try {
-      addresses = await lookup(hostname, { all: true });
-    } catch {
-      throw new RegistryFetchError(`Couldn't resolve ${hostname}`, 400);
+function toFetchError(error: unknown, hostname: string) {
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    if (cause instanceof RegistryFetchError) return cause;
+    if ("code" in cause && cause.code === "ENOTFOUND") {
+      return new RegistryFetchError(`Couldn't resolve ${hostname}`, 400);
     }
   }
-
-  for (const { address, family } of addresses) {
-    if (privateAddresses.check(address, family === 6 ? "ipv6" : "ipv4")) {
-      throw new RegistryFetchError(
-        "Registry URLs must point to a public address",
-        400,
-      );
-    }
-  }
+  return new RegistryFetchError("Registry didn't respond", 504);
 }
 
 async function readText(response: Response) {
   const length = Number(response.headers.get("content-length"));
   if (length > MAX_RESPONSE_BYTES) {
+    await response.body?.cancel();
     throw new RegistryFetchError("Registry response is too large", 502);
   }
   if (!response.body) return "";
@@ -106,7 +145,10 @@ async function readText(response: Response) {
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
-export async function fetchRegistryJson(input: string): Promise<unknown> {
+export async function fetchRegistryJson(
+  input: string,
+  dispatcher: Dispatcher = registryAgent,
+): Promise<unknown> {
   let url: URL;
   try {
     url = new URL(input);
@@ -114,20 +156,24 @@ export async function fetchRegistryJson(input: string): Promise<unknown> {
     throw new RegistryFetchError("Please provide a valid URL", 400);
   }
 
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+
   for (let redirects = 0; ; redirects++) {
-    await assertPublicUrl(url);
+    assertPublicUrl(url);
 
     let response: Response;
     try {
       response = await fetch(url, {
+        dispatcher,
         redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal,
       });
-    } catch {
-      throw new RegistryFetchError("Registry didn't respond", 504);
+    } catch (error) {
+      throw toFetchError(error, url.hostname);
     }
 
     if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
       const location = response.headers.get("location");
       if (!location || redirects >= MAX_REDIRECTS) {
         throw new RegistryFetchError("Registry redirected too many times", 502);
@@ -137,16 +183,23 @@ export async function fetchRegistryJson(input: string): Promise<unknown> {
     }
 
     if (!response.ok) {
+      await response.body?.cancel();
       throw new RegistryFetchError(
         `Failed to fetch from registry: ${response.statusText}`,
         response.status,
       );
     }
 
+    let text: string;
     try {
-      return JSON.parse(await readText(response));
+      text = await readText(response);
     } catch (error) {
-      if (error instanceof RegistryFetchError) throw error;
+      throw toFetchError(error, url.hostname);
+    }
+
+    try {
+      return JSON.parse(text);
+    } catch {
       throw new RegistryFetchError("Registry response isn't valid JSON", 502);
     }
   }

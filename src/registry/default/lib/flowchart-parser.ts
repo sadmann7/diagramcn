@@ -192,7 +192,7 @@ export function parseFlowchart(source: string): FlowchartParseResult {
     );
   }
 
-  function useNode(
+  function recordNode(
     cursor: LineCursor,
     id: string,
     column: number,
@@ -308,12 +308,12 @@ export function parseFlowchart(source: string): FlowchartParseResult {
 
     const syntax = SHAPES.find((shape) => after.startsWith(shape.open));
     if (!syntax) {
-      useNode(cursor, id, start + 1);
+      recordNode(cursor, id, start + 1);
       return id;
     }
 
     const label = readLabel(cursor, syntax, id);
-    useNode(cursor, id, start + 1, { label, shape: syntax.shape });
+    recordNode(cursor, id, start + 1, { label, shape: syntax.shape });
     return id;
   }
 

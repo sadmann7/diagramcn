@@ -1,4 +1,4 @@
-import dagre from "@dagrejs/dagre";
+import { graphlib, layout } from "@dagrejs/dagre";
 
 import type {
   Flowchart,
@@ -49,7 +49,7 @@ const MARGIN = 12;
  * Lays out a parsed flowchart with dagre, with every box centered on its x and y.
  */
 export function layoutFlowchart(flowchart: Flowchart): FlowchartLayout {
-  const graph = new dagre.graphlib.Graph({ compound: true, multigraph: true });
+  const graph = new graphlib.Graph({ compound: true, multigraph: true });
   const isVertical =
     flowchart.direction === "TB" || flowchart.direction === "BT";
 
@@ -94,7 +94,7 @@ export function layoutFlowchart(flowchart: Flowchart): FlowchartLayout {
     );
   }
 
-  dagre.layout(graph);
+  layout(graph);
 
   const nodes = new Map<string, FlowchartNodeLayout>();
   for (const node of flowchart.nodes) {

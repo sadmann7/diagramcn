@@ -50,6 +50,8 @@ const SHAPE_NAMES: Record<FlowchartNodeShape, string> = {
   parallelogram: "input or output",
 };
 
+const MIN_SCALE = 0.8;
+
 const NAVIGATION_HINT =
   "Arrow keys move through the chart. Down follows an outgoing edge to its target, Up follows an incoming edge to its source, Left and Right move between siblings.";
 
@@ -73,7 +75,11 @@ export function Flowchart({
 
   if ("errors" in result) {
     return (
-      <FlowchartErrors errors={result.errors} className={className} {...props} />
+      <FlowchartErrors
+        errors={result.errors}
+        className={className}
+        {...props}
+      />
     );
   }
 
@@ -133,6 +139,7 @@ function FlowchartView({
 
   function moveTo(nextId: string, context: EdgeContext = "out") {
     setFocus({ id: nextId, context });
+    setAnnouncement((previous) => ({ ...previous, text: "" }));
     itemsRef.current.get(nextId)?.focus();
   }
 
@@ -185,9 +192,10 @@ function FlowchartView({
           if (next) {
             moveTo(next.id, active.context);
           } else {
-            const end = active.context === "out"
-              ? `outgoing edge from ${plain(nodes.get(edge.source)?.label ?? "")}`
-              : `incoming edge to ${plain(nodes.get(edge.target)?.label ?? "")}`;
+            const end =
+              active.context === "out"
+                ? `outgoing edge from ${plain(nodes.get(edge.source)?.label ?? "")}`
+                : `incoming edge to ${plain(nodes.get(edge.target)?.label ?? "")}`;
             announce(`${step > 0 ? "Last" : "First"} ${end}.`);
           }
         }
@@ -230,10 +238,12 @@ function FlowchartView({
           aria-roledescription="flowchart"
           aria-label={name}
           aria-describedby={descriptionId}
-          width={layout.width}
-          height={layout.height}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
-          className="group/flowchart mx-auto block max-w-none font-sans"
+          style={{
+            width: layout.width,
+            minWidth: layout.width * MIN_SCALE,
+          }}
+          className="group/flowchart mx-auto block h-auto max-w-full font-sans"
           onKeyDown={onKeyDown}
         >
           <defs>
@@ -278,7 +288,9 @@ function FlowchartView({
                     d={getEdgePath(edgeLayout.points)}
                     fill="none"
                     strokeWidth={edge.stroke === "thick" ? 3 : 1.5}
-                    strokeDasharray={edge.stroke === "dotted" ? "4 4" : undefined}
+                    strokeDasharray={
+                      edge.stroke === "dotted" ? "4 4" : undefined
+                    }
                     markerEnd={
                       edge.hasArrow
                         ? `url(#${isActive ? activeMarkerId : markerId})`
@@ -286,8 +298,7 @@ function FlowchartView({
                     }
                     className={cn(
                       "stroke-muted-foreground",
-                      isActive &&
-                        "group-focus-within/flowchart:stroke-primary",
+                      isActive && "group-focus-within/flowchart:stroke-primary",
                     )}
                   />
                   {edgeLayout.label ? (
@@ -360,7 +371,11 @@ function FlowchartView({
                     fill="transparent"
                   />
                   <path
-                    d={getShapePath(node.shape, box.width + 10, box.height + 10)}
+                    d={getShapePath(
+                      node.shape,
+                      box.width + 10,
+                      box.height + 10,
+                    )}
                     fill="none"
                     strokeWidth={2}
                     className="stroke-primary opacity-0 group-focus-visible/item:opacity-100"
@@ -370,7 +385,8 @@ function FlowchartView({
                   const edgeLayout = layout.edges.get(edge.id);
                   if (!edgeLayout) return null;
                   const path = getEdgePath(edgeLayout.points);
-                  const context = active.id === edge.id ? active.context : "out";
+                  const context =
+                    active.id === edge.id ? active.context : "out";
                   return (
                     <g
                       key={edge.id}
@@ -398,8 +414,12 @@ function FlowchartView({
                       />
                       {edgeLayout.label ? (
                         <rect
-                          x={edgeLayout.label.x - edgeLayout.label.width / 2 - 3}
-                          y={edgeLayout.label.y - edgeLayout.label.height / 2 - 3}
+                          x={
+                            edgeLayout.label.x - edgeLayout.label.width / 2 - 3
+                          }
+                          y={
+                            edgeLayout.label.y - edgeLayout.label.height / 2 - 3
+                          }
                           width={edgeLayout.label.width + 6}
                           height={edgeLayout.label.height + 6}
                           rx={6}
@@ -511,7 +531,11 @@ interface FlowchartErrorsProps extends React.ComponentProps<"div"> {
   errors: FlowchartError[];
 }
 
-function FlowchartErrors({ errors, className, ...props }: FlowchartErrorsProps) {
+function FlowchartErrors({
+  errors,
+  className,
+  ...props
+}: FlowchartErrorsProps) {
   return (
     <div
       data-slot="flowchart-errors"
@@ -594,7 +618,10 @@ function buildGraph(chart: string): Graph | { errors: FlowchartError[] } {
     outgoing,
     incoming,
     subgraphLabels: new Map(
-      flowchart.subgraphs.map((subgraph) => [subgraph.id, plain(subgraph.label)]),
+      flowchart.subgraphs.map((subgraph) => [
+        subgraph.id,
+        plain(subgraph.label),
+      ]),
     ),
   };
 }
@@ -607,7 +634,9 @@ function describeNode(graph: Graph, node: FlowchartNode, index: number) {
   const targets = (outgoing.get(node.id) ?? []).map((edge) =>
     plain(nodes.get(edge.target)?.label ?? ""),
   );
-  const subgraph = node.subgraph ? subgraphLabels.get(node.subgraph) : undefined;
+  const subgraph = node.subgraph
+    ? subgraphLabels.get(node.subgraph)
+    : undefined;
 
   return [
     plain(node.label),
@@ -625,8 +654,9 @@ function describeEdge(graph: Graph, edge: FlowchartEdge, context: EdgeContext) {
   const source = plain(nodes.get(edge.source)?.label ?? "");
   const target = plain(nodes.get(edge.target)?.label ?? "");
   const siblings =
-    (context === "out" ? outgoing.get(edge.source) : incoming.get(edge.target)) ??
-    [];
+    (context === "out"
+      ? outgoing.get(edge.source)
+      : incoming.get(edge.target)) ?? [];
   const position = `${siblings.indexOf(edge) + 1} of ${siblings.length} ${
     context === "out" ? `from ${source}` : `into ${target}`
   }`;

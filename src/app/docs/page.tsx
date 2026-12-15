@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+
 import Link from "next/link";
 
 import { CodeBlock } from "@/components/code-block";
@@ -39,8 +40,8 @@ export default function DocsIndexPage() {
             components take the Mermaid text agents and people already write,
             draw it with your theme tokens, and expose it as a structure you can
             walk. Every node and edge is named from its own label, arrow keys
-            follow edges in both directions, the chart is a single tab stop,
-            and a text outline stays in sync with the drawing.
+            follow edges in both directions, the chart is a single tab stop, and
+            a text outline stays in sync with the drawing.
           </p>
           <p>
             Each component page publishes a screen reader transcript, so you can

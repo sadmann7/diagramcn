@@ -59,7 +59,10 @@ export function DocsSection({
   );
 }
 
-export function DocsProse({ className, ...props }: React.ComponentProps<"div">) {
+export function DocsProse({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(

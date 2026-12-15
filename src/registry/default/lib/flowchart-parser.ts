@@ -368,7 +368,11 @@ export function parseFlowchart(source: string): FlowchartParseResult {
       skipSpaces(cursor);
       label = id;
       if (cursor.text[cursor.pos] === "[") {
-        label = readLabel(cursor, { open: "[", close: "]", shape: "rectangle" }, id);
+        label = readLabel(
+          cursor,
+          { open: "[", close: "]", shape: "rectangle" },
+          id,
+        );
       }
     }
 
@@ -438,7 +442,7 @@ export function parseFlowchart(source: string): FlowchartParseResult {
       );
     }
 
-    if (/^~~~/.test(rest) || /^[\p{L}\p{N}_]+\s*~~~/u.test(rest)) {
+    if (rest.startsWith("~~~") || /^[\p{L}\p{N}_]+\s*~~~/u.test(rest)) {
       fail(start + 1, "Invisible links `~~~` are unsupported.");
     }
 
@@ -459,17 +463,28 @@ export function parseFlowchart(source: string): FlowchartParseResult {
       description = descriptionBlock.filter(Boolean).join(" ");
       descriptionBlock = null;
       if (trimmed.slice(close + 1).trim()) {
-        fail(indent + close + 2, "Expected the end of the line after `}`.", line);
+        fail(
+          indent + close + 2,
+          "Expected the end of the line after `}`.",
+          line,
+        );
       }
       return;
     }
 
-    if (trimmed === "" || (trimmed.startsWith("%%") && !trimmed.startsWith("%%{"))) {
+    if (
+      trimmed === "" ||
+      (trimmed.startsWith("%%") && !trimmed.startsWith("%%{"))
+    ) {
       return;
     }
 
     if (trimmed.startsWith("%%{")) {
-      fail(indent + 1, "Directives like `%%{init: ...}%%` are unsupported.", line);
+      fail(
+        indent + 1,
+        "Directives like `%%{init: ...}%%` are unsupported.",
+        line,
+      );
     }
 
     const accessibility = /^(accTitle|accDescr)\s*(:|\{)\s*(.*)$/.exec(trimmed);
@@ -525,7 +540,10 @@ export function parseFlowchart(source: string): FlowchartParseResult {
   for (; index < lines.length; index++) {
     const text = lines[index] ?? "";
     const trimmed = text.trim();
-    if (trimmed === "" || (trimmed.startsWith("%%") && !trimmed.startsWith("%%{"))) {
+    if (
+      trimmed === "" ||
+      (trimmed.startsWith("%%") && !trimmed.startsWith("%%{"))
+    ) {
       continue;
     }
     headerLine = index + 1;
@@ -620,7 +638,8 @@ export function parseFlowchart(source: string): FlowchartParseResult {
     errors.push({
       line: headerLine,
       column: 1,
-      message: "The flowchart has no nodes. Add one, like `A[Start] --> B[End]`.",
+      message:
+        "The flowchart has no nodes. Add one, like `A[Start] --> B[End]`.",
     });
   }
 
@@ -672,7 +691,10 @@ function isParseFailure(error: unknown): error is ParseFailure {
 }
 
 function skipSpaces(cursor: LineCursor) {
-  while (cursor.pos < cursor.text.length && /\s/.test(cursor.text[cursor.pos] ?? "")) {
+  while (
+    cursor.pos < cursor.text.length &&
+    /\s/.test(cursor.text[cursor.pos] ?? "")
+  ) {
     cursor.pos += 1;
   }
 }
@@ -684,7 +706,7 @@ function isStatementEnd(cursor: LineCursor) {
 function readQuoted(cursor: LineCursor) {
   const start = cursor.pos;
   const close = cursor.text.indexOf('"', start + 1);
-  if (close === -1) fail(start + 1, "Unclosed `\"`.");
+  if (close === -1) fail(start + 1, 'Unclosed `"`.');
   cursor.pos = close + 1;
   return cleanText(cursor.text.slice(start + 1, close), start + 2, true);
 }
@@ -752,7 +774,10 @@ function cleanText(raw: string, column: number, isQuoted: boolean) {
   const withBreaks = raw.replace(/<br\s*\/?>/gi, "\n");
   const tag = /<\/?[a-z][^>]*>/i.exec(withBreaks);
   if (tag) {
-    fail(column, "HTML in labels is unsupported, except `<br>` for line breaks.");
+    fail(
+      column,
+      "HTML in labels is unsupported, except `<br>` for line breaks.",
+    );
   }
   const text = withBreaks
     .split("\n")
@@ -775,7 +800,8 @@ function parseEdge(cursor: LineCursor): ParsedEdge {
       "Bidirectional edges like `<-->` are unsupported. Write two edges.",
     );
   }
-  if (rest.startsWith("~~~")) fail(start + 1, "Invisible links `~~~` are unsupported.");
+  if (rest.startsWith("~~~"))
+    fail(start + 1, "Invisible links `~~~` are unsupported.");
   if (rest.startsWith("%%")) {
     fail(start + 1, "Comments `%%` must be on their own line.");
   }
@@ -785,7 +811,10 @@ function parseEdge(cursor: LineCursor): ParsedEdge {
   const dotted = /^-(\.+)-(>?)/.exec(rest);
   if (dotted) {
     if (dotted[1] !== ".") {
-      fail(start + 1, "Longer dotted edges are unsupported. Use `-.->` or `-.-`.");
+      fail(
+        start + 1,
+        "Longer dotted edges are unsupported. Use `-.->` or `-.-`.",
+      );
     }
     cursor.pos += dotted[0].length;
     edge = { stroke: "dotted", hasArrow: dotted[2] === ">" };
@@ -793,7 +822,10 @@ function parseEdge(cursor: LineCursor): ParsedEdge {
     cursor.pos += 2;
     const close = /\.-(>?)/.exec(cursor.text.slice(cursor.pos));
     if (!close) {
-      fail(start + 1, "Dotted edge label is never closed. End it with `.->` or `.-`.");
+      fail(
+        start + 1,
+        "Dotted edge label is never closed. End it with `.->` or `.-`.",
+      );
     }
     const end = cursor.pos + close.index;
     const label = readEdgeLabel(cursor, end);
@@ -803,7 +835,10 @@ function parseEdge(cursor: LineCursor): ParsedEdge {
     const solid = /^(-{2,}|={2,})([>ox]?)/.exec(rest);
     if (!solid) {
       if (/^[\p{L}\p{N}_-]*@/u.test(rest)) {
-        fail(start + 1, "Edge ids like `e1@-->` are unsupported. Remove the id.");
+        fail(
+          start + 1,
+          "Edge ids like `e1@-->` are unsupported. Remove the id.",
+        );
       }
       fail(
         start + 1,

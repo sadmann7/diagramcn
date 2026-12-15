@@ -17,15 +17,15 @@ function errorsOf(source: string) {
   return result.errors.map(formatFlowchartError);
 }
 
-describe("parseFlowchart", () => {
-  test("reads the header direction", () => {
+void describe("parseFlowchart", () => {
+  void test("reads the header direction", () => {
     assert.equal(parse("flowchart TD\n  A").direction, "TB");
     assert.equal(parse("graph LR\n  A").direction, "LR");
     assert.equal(parse("flowchart\n  A").direction, "TB");
     assert.equal(parse("flowchart RL; A --> B").edges.length, 1);
   });
 
-  test("reads every supported shape", () => {
+  void test("reads every supported shape", () => {
     const chart = parse(`flowchart TD
   a[Rectangle]
   b(Rounded)
@@ -52,7 +52,7 @@ describe("parseFlowchart", () => {
     );
   });
 
-  test("reads edge strokes, arrows and labels", () => {
+  void test("reads edge strokes, arrows and labels", () => {
     const chart = parse(`flowchart LR
   A --> B
   B --- C
@@ -89,7 +89,7 @@ describe("parseFlowchart", () => {
     );
   });
 
-  test("expands chains and ampersands", () => {
+  void test("expands chains and ampersands", () => {
     const chart = parse("flowchart TD\n  A & B --> C --> D & E");
     assert.deepEqual(
       chart.edges.map((edge) => edge.id),
@@ -97,7 +97,7 @@ describe("parseFlowchart", () => {
     );
   });
 
-  test("gives repeated edges unique ids", () => {
+  void test("gives repeated edges unique ids", () => {
     const chart = parse("flowchart TD\n  A --> B\n  A --> B");
     assert.deepEqual(
       chart.edges.map((edge) => edge.id),
@@ -105,7 +105,7 @@ describe("parseFlowchart", () => {
     );
   });
 
-  test("keeps the first definition order and later definitions", () => {
+  void test("keeps the first definition order and later definitions", () => {
     const chart = parse("flowchart TD\n  A --> B\n  B{Ready?}\n  A[Start]");
     assert.deepEqual(
       chart.nodes.map((node) => [node.id, node.label, node.shape]),
@@ -116,7 +116,7 @@ describe("parseFlowchart", () => {
     );
   });
 
-  test("reads quoted labels, line breaks and accessibility statements", () => {
+  void test("reads quoted labels, line breaks and accessibility statements", () => {
     const chart = parse(`flowchart TD
   accTitle: Deploy pipeline
   accDescr {
@@ -130,7 +130,7 @@ describe("parseFlowchart", () => {
     assert.equal(chart.nodes[1]?.label, "Tests\npass");
   });
 
-  test("assigns nodes to the innermost subgraph", () => {
+  void test("assigns nodes to the innermost subgraph", () => {
     const chart = parse(`flowchart TB
   A --> B
   subgraph ci [Continuous integration]
@@ -161,13 +161,13 @@ describe("parseFlowchart", () => {
     );
   });
 
-  test("ignores comments", () => {
+  void test("ignores comments", () => {
     const chart = parse("%% leading\nflowchart TD\n  %% note\n  A --> B");
     assert.equal(chart.nodes.length, 2);
   });
 });
 
-describe("parseFlowchart errors", () => {
+void describe("parseFlowchart errors", () => {
   const cases: [string, string, string][] = [
     ["a missing header", "A --> B", "1:1 Expected `flowchart` or `graph`"],
     ["another diagram type", "sequenceDiagram\n  A->>B: hi", "1:1 Expected"],
@@ -181,36 +181,104 @@ describe("parseFlowchart errors", () => {
     ["invisible links", "flowchart TD\n  A ~~~ B", "2:3 Invisible links"],
     ["unknown edges", "flowchart TD\n  A -> B", "2:5 Expected an edge"],
     ["a missing target", "flowchart TD\n  A -->", "2:8 Expected a target"],
-    ["an unclosed shape", "flowchart TD\n  A[Build", "2:4 `[` for `A` is never closed"],
-    ["brackets without quotes", "flowchart TD\n  A[Build (CI)]", "2:11 `(` in a label needs quotes"],
-    ["class statements", "flowchart TD\n  A\n  classDef red fill:red", "3:3 `classDef` statements are unsupported"],
-    ["style statements", "flowchart TD\n  A\n  style A fill:red", "3:3 `style` statements"],
-    ["click statements", "flowchart TD\n  A\n  click A href", "3:3 `click` statements"],
+    [
+      "an unclosed shape",
+      "flowchart TD\n  A[Build",
+      "2:4 `[` for `A` is never closed",
+    ],
+    [
+      "brackets without quotes",
+      "flowchart TD\n  A[Build (CI)]",
+      "2:11 `(` in a label needs quotes",
+    ],
+    [
+      "class statements",
+      "flowchart TD\n  A\n  classDef red fill:red",
+      "3:3 `classDef` statements are unsupported",
+    ],
+    [
+      "style statements",
+      "flowchart TD\n  A\n  style A fill:red",
+      "3:3 `style` statements",
+    ],
+    [
+      "click statements",
+      "flowchart TD\n  A\n  click A href",
+      "3:3 `click` statements",
+    ],
     ["class shorthand", "flowchart TD\n  A:::red", "2:4 Class shorthand"],
-    ["shape attributes", "flowchart TD\n  A@{ shape: rect }", "2:4 Shape attributes"],
+    [
+      "shape attributes",
+      "flowchart TD\n  A@{ shape: rect }",
+      "2:4 Shape attributes",
+    ],
     ["edge ids", "flowchart TD\n  A e1@--> B", "2:5 Edge ids"],
     ["double circles", "flowchart TD\n  A(((Stop)))", "2:4 Double circle"],
     ["asymmetric shapes", "flowchart TD\n  A>Flag]", "2:4 Asymmetric"],
     ["trapezoids", "flowchart TD\n  A[\\Manual\\]", "2:4 Trapezoid"],
     ["reserved ids", "flowchart TD\n  end --> A", "2:3 `end` without an open"],
-    ["reserved ids in edges", "flowchart TD\n  A --> end", "2:9 `end` is a reserved word"],
-    ["subgraph direction", "flowchart TD\n  subgraph S\n    direction LR\n    A\n  end", "3:5 `direction` inside subgraphs"],
-    ["unclosed subgraphs", "flowchart TD\n  subgraph S\n    A", "2:3 Subgraph `S` is missing its `end`"],
-    ["empty subgraphs", "flowchart TD\n  A\n  subgraph S\n  end", "3:3 Subgraph `S` is empty"],
-    ["edges to subgraphs", "flowchart TD\n  subgraph S\n    A\n  end\n  B --> S", "5:9 `S` is a subgraph id"],
-    ["conflicting definitions", "flowchart TD\n  A[Build]\n  A[Test]", "3:3 Node `A` is already defined at 2:3"],
+    [
+      "reserved ids in edges",
+      "flowchart TD\n  A --> end",
+      "2:9 `end` is a reserved word",
+    ],
+    [
+      "subgraph direction",
+      "flowchart TD\n  subgraph S\n    direction LR\n    A\n  end",
+      "3:5 `direction` inside subgraphs",
+    ],
+    [
+      "unclosed subgraphs",
+      "flowchart TD\n  subgraph S\n    A",
+      "2:3 Subgraph `S` is missing its `end`",
+    ],
+    [
+      "empty subgraphs",
+      "flowchart TD\n  A\n  subgraph S\n  end",
+      "3:3 Subgraph `S` is empty",
+    ],
+    [
+      "edges to subgraphs",
+      "flowchart TD\n  subgraph S\n    A\n  end\n  B --> S",
+      "5:9 `S` is a subgraph id",
+    ],
+    [
+      "conflicting definitions",
+      "flowchart TD\n  A[Build]\n  A[Test]",
+      "3:3 Node `A` is already defined at 2:3",
+    ],
     ["HTML labels", "flowchart TD\n  A[<b>Bold</b>]", "2:5 HTML in labels"],
-    ["markdown strings", 'flowchart TD\n  A["`**bold**`"]', "2:6 Markdown strings"],
-    ["entity codes", "flowchart TD\n  A[Say #quot;hi#quot;]", "2:9 Entity codes"],
+    [
+      "markdown strings",
+      'flowchart TD\n  A["`**bold**`"]',
+      "2:6 Markdown strings",
+    ],
+    [
+      "entity codes",
+      "flowchart TD\n  A[Say #quot;hi#quot;]",
+      "2:9 Entity codes",
+    ],
     ["directives", "%%{init: {}}%%\nflowchart TD\n  A", "1:1 Directives"],
     ["frontmatter", "---\ntitle: x\n---\nflowchart TD\n  A", "1:1 Frontmatter"],
-    ["inline comments", "flowchart TD\n  A --> B %% note", "2:11 Comments `%%`"],
-    ["unclosed edge labels", "flowchart TD\n  A -- Yes B", "2:5 Edge label is never closed"],
-    ["subgraph titles with spaces", "flowchart TD\n  subgraph Build stage\n    A\n  end", "2:18 Subgraph titles with spaces"],
+    [
+      "inline comments",
+      "flowchart TD\n  A --> B %% note",
+      "2:11 Comments `%%`",
+    ],
+    [
+      "unclosed edge labels",
+      "flowchart TD\n  A -- Yes B",
+      "2:5 Edge label is never closed",
+    ],
+    [
+      "subgraph titles with spaces",
+      "flowchart TD\n  subgraph Build stage\n    A\n  end",
+      "2:18 Subgraph titles with spaces",
+    ],
   ];
 
   for (const [name, source, expected] of cases) {
-    test(`reports ${name}`, () => {
+    void test(`reports ${name}`, () => {
       const errors = errorsOf(source);
       assert.ok(
         errors.some((error) => error.startsWith(expected)),
@@ -219,7 +287,7 @@ describe("parseFlowchart errors", () => {
     });
   }
 
-  test("reports one error per line and keeps going", () => {
+  void test("reports one error per line and keeps going", () => {
     const errors = errorsOf("flowchart TD\n  A --o B\n  C --> D\n  E <--> F");
     assert.deepEqual(
       errors.map((error) => error.split(" ")[0]),

@@ -49,7 +49,8 @@ const SUBGRAPH_LABEL_HEIGHT = 24;
  */
 export function layoutFlowchart(flowchart: Flowchart): FlowchartLayout {
   const graph = new dagre.graphlib.Graph({ compound: true, multigraph: true });
-  const isVertical = flowchart.direction === "TB" || flowchart.direction === "BT";
+  const isVertical =
+    flowchart.direction === "TB" || flowchart.direction === "BT";
 
   graph.setGraph({
     rankdir: flowchart.direction,

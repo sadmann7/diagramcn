@@ -16,7 +16,10 @@ interface InstallCommandProps {
 
 export function InstallCommand({ args }: InstallCommandProps) {
   return (
-    <Tabs defaultValue="pnpm" className="gap-0 overflow-hidden rounded-lg border">
+    <Tabs
+      defaultValue="pnpm"
+      className="gap-0 overflow-hidden rounded-lg border"
+    >
       <TabsList
         aria-label="Package manager"
         className="h-10 w-full justify-start rounded-none border-b bg-muted/50 px-2"

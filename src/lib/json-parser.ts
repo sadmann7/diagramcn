@@ -2,6 +2,7 @@ import { parseTree } from "jsonc-parser";
 
 import type { Diagram, JsonParserStates } from "@/types";
 
+import { MAX_NODE_COUNT } from "@/lib/constants";
 import { addEdgeToDiagram, addNodeToDiagram, getNodePath } from "@/lib/diagram";
 import { traverse } from "@/lib/traverse";
 
@@ -35,6 +36,9 @@ export function jsonParser(jsonStr: string): Diagram {
     traverse({ states, objectToTraverse: parsedJsonTree });
 
     const { notHaveParent, diagram } = states;
+
+    // Paths below take quadratic time, and the diagram won't draw this many.
+    if (diagram.nodes.length > MAX_NODE_COUNT) return diagram;
 
     if (notHaveParent.length > 1 && parsedJsonTree.type !== "array") {
       const emptyNode = { id: null, text: "", isEmpty: true, data: {} };

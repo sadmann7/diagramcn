@@ -14,6 +14,7 @@ export function SiteHeader() {
           {SITE_NAME}
         </Link>
         <nav className="ml-3 flex w-full items-center gap-6 text-sm">
+          <ActiveLink href="/docs">Docs</ActiveLink>
           <ActiveLink href="/registry">Registry</ActiveLink>
         </nav>
         <nav className="flex flex-1 items-center md:justify-end">

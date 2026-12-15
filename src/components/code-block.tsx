@@ -1,7 +1,6 @@
 "use client";
 
 import { Check, Clipboard } from "lucide-react";
-import { useTheme } from "next-themes";
 import * as React from "react";
 import {
   Prism as SyntaxHighlighter,
@@ -14,6 +13,11 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+const THEMES = [
+  { name: "light", style: oneLight, className: "dark:hidden" },
+  { name: "dark", style: oneDark, className: "hidden dark:block" },
+];
 
 interface CodeBlockImplProps extends React.ComponentProps<"div"> {
   code: string;
@@ -29,8 +33,6 @@ function CodeBlockImpl({
   style,
   ...props
 }: CodeBlockImplProps) {
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
   const [isCopied, setIsCopied] = React.useState(false);
 
   async function onCopy() {
@@ -59,6 +61,7 @@ function CodeBlockImpl({
     return {
       style: {
         background: "transparent",
+        fontFamily: "inherit",
       },
     };
   }, []);
@@ -70,15 +73,14 @@ function CodeBlockImpl({
     >
       <div className={cn(!isCommand && "sticky top-0")}>
         <Button
-          aria-label="Copy code"
+          aria-label={isCopied ? "Copied" : "Copy code"}
           variant="secondary"
           size="icon"
           className={cn(
-            "absolute size-6 rounded border border-border/60 opacity-0 transition-[color,opacity] duration-200 group-hover:opacity-100 hover:bg-secondary hover:text-foreground/80 disabled:opacity-100",
+            "absolute size-6 rounded border border-border/60 opacity-0 transition-[color,opacity] duration-200 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-secondary hover:text-foreground/80",
             isCommand ? "top-2 right-2" : "top-3 right-3",
           )}
           onClick={onCopy}
-          disabled={isCopied}
         >
           {isCopied ? (
             <Check className="size-3" />
@@ -87,14 +89,18 @@ function CodeBlockImpl({
           )}
         </Button>
       </div>
-      <SyntaxHighlighter
-        language={language}
-        style={isDark ? oneDark : oneLight}
-        customStyle={composedStyle}
-        codeTagProps={codeTagProps}
-      >
-        {code}
-      </SyntaxHighlighter>
+      {THEMES.map(({ name, style: theme, className: themeClassName }) => (
+        <div key={name} className={themeClassName}>
+          <SyntaxHighlighter
+            language={language}
+            style={theme}
+            customStyle={composedStyle}
+            codeTagProps={codeTagProps}
+          >
+            {code}
+          </SyntaxHighlighter>
+        </div>
+      ))}
     </div>
   );
 }

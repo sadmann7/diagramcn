@@ -35,6 +35,7 @@ export function ActiveLink({ href, className, ...props }: ActiveLinkProps) {
   return (
     <Link
       data-state={isActive ? "active" : "inactive"}
+      aria-current={isActive ? "page" : undefined}
       href={href}
       className={cn(
         "font-medium text-foreground/70 transition-colors hover:text-foreground data-[state=active]:font-medium data-[state=active]:text-foreground",

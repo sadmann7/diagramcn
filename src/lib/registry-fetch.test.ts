@@ -3,8 +3,8 @@ import { describe, test } from "node:test";
 
 import { fetchRegistryJson } from "@/lib/registry-fetch";
 
-describe("fetchRegistryJson", () => {
-  test("refuses private and loopback addresses", async () => {
+void describe("fetchRegistryJson", () => {
+  void test("refuses private and loopback addresses", async () => {
     for (const url of [
       "https://127.0.0.1/a.json",
       "https://2130706433/a.json",
@@ -18,7 +18,7 @@ describe("fetchRegistryJson", () => {
     }
   });
 
-  test("refuses addresses that translate to private ones", async () => {
+  void test("refuses addresses that translate to private ones", async () => {
     for (const url of [
       "https://[64:ff9b::a9fe:a9fe]/a.json",
       "https://[64:ff9b:1::7f00:1]/a.json",
@@ -30,7 +30,7 @@ describe("fetchRegistryJson", () => {
     }
   });
 
-  test("refuses other protocols and credentials", async () => {
+  void test("refuses other protocols and credentials", async () => {
     await assert.rejects(
       fetchRegistryJson("http://example.com/a.json"),
       /https/,

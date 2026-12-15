@@ -3,8 +3,8 @@ import { describe, test } from "node:test";
 
 import { getShellArgument } from "@/lib/command";
 
-describe("getShellArgument", () => {
-  test("leaves names, packages and plain URLs alone", () => {
+void describe("getShellArgument", () => {
+  void test("leaves names, packages and plain URLs alone", () => {
     for (const value of [
       "button",
       "@acme/button",
@@ -15,7 +15,7 @@ describe("getShellArgument", () => {
     }
   });
 
-  test("quotes values a shell would act on", () => {
+  void test("quotes values a shell would act on", () => {
     assert.equal(
       getShellArgument("https://example.com/r?name=a&v=2"),
       "'https://example.com/r?name=a&v=2'",
@@ -25,7 +25,7 @@ describe("getShellArgument", () => {
     assert.equal(getShellArgument("it's"), "'it'\\''s'");
   });
 
-  test("refuses values a package manager would read as options", () => {
+  void test("refuses values a package manager would read as options", () => {
     for (const value of ["--registry=https://evil.example/", "-y", ""]) {
       assert.equal(getShellArgument(value), null, value);
     }

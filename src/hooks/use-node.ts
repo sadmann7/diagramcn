@@ -2,7 +2,7 @@ import * as React from "react";
 
 import type { Node } from "@/types";
 
-import { getPackageManagerCommands } from "@/lib/command";
+import { getPackageManagerCommands, getShellArgument } from "@/lib/command";
 
 interface NodeState {
   nodeOpen: boolean;
@@ -39,16 +39,19 @@ function updateNodeContent(node: Node | null, packageManager: string) {
 
   if (node.path === "{Root}" && Array.isArray(node.text)) {
     const nameEntry = node.text.find(([key]) => key === "name");
-    return nameEntry ? `${dlx} shadcn@latest add "${nameEntry[1]}"` : null;
+    const name = nameEntry ? getShellArgument(String(nameEntry[1])) : null;
+    return name ? `${dlx} shadcn@latest add ${name}` : null;
   }
 
   if (node.path?.includes("{Root}.registryDependencies")) {
-    const componentName = typeof node.text === "string" ? node.text : null;
+    const componentName =
+      typeof node.text === "string" ? getShellArgument(node.text) : null;
     return componentName ? `${dlx} shadcn@latest add ${componentName}` : null;
   }
 
   if (node.path?.includes("{Root}.dependencies")) {
-    const packageName = typeof node.text === "string" ? node.text : null;
+    const packageName =
+      typeof node.text === "string" ? getShellArgument(node.text) : null;
     return packageName ? `${install} ${packageName}` : null;
   }
 

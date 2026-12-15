@@ -28,6 +28,14 @@ export function parseRegistryCommand(command: string): string | null {
   return null;
 }
 
+export function getShellArgument(value: string) {
+  // Quoting can't stop a package manager reading a leading dash as an option.
+  if (!value || value.startsWith("-")) return null;
+  return /^[\w@%+=:,./-]+$/.test(value)
+    ? value
+    : `'${value.replaceAll("'", "'\\''")}'`;
+}
+
 export function getPackageManagerCommands(packageManager: string) {
   switch (packageManager) {
     case "npm":

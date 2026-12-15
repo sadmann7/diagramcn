@@ -18,7 +18,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getPackageManagerCommands, packageManagers } from "@/lib/command";
+import {
+  getPackageManagerCommands,
+  getShellArgument,
+  packageManagers,
+} from "@/lib/command";
 import { cn } from "@/lib/utils";
 
 interface MermaidDiagramProps extends React.ComponentProps<"div"> {
@@ -533,7 +537,7 @@ export function MermaidDiagram({
               <CodeBlock
                 code={`${
                   getPackageManagerCommands(packageManager ?? "pnpm").dlx
-                } shadcn@latest add ${registryData.$schema}`}
+                } shadcn@latest add ${getShellArgument(String(registryData.$schema)) ?? ""}`}
                 language="bash"
                 className="max-h-[60svh] overflow-auto"
                 style={{

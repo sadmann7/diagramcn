@@ -125,7 +125,7 @@ void describe("fetchRegistryJson", () => {
 
   void test("refuses a redirect to a host that resolves private", async () => {
     const server = await listenForConnections();
-    resolveCheckThenConnect("93.184.215.14", "10.0.0.1");
+    resolveCheckThenConnect("93.184.215.14", "127.0.0.1");
     const dispatcher = redirectFrom(
       "https://registry.test",
       `https://internal.test:${server.port}/a.json`,
@@ -154,6 +154,26 @@ void describe("fetchRegistryJson", () => {
       /public address/,
     );
     await dispatcher.close();
+  });
+
+  void test("reports hosts that don't resolve", async () => {
+    for (const code of ["ENOTFOUND", "EAI_AGAIN", "ENODATA"]) {
+      mock.method(
+        dns,
+        "lookup",
+        (
+          _hostname: string,
+          _options: dns.LookupOptions,
+          callback: (error: Error) => void,
+        ) => callback(Object.assign(new Error(code), { code })),
+      );
+      await assert.rejects(
+        fetchRegistryJson("https://missing.test/a.json"),
+        { status: 400, message: "Couldn't resolve missing.test" },
+        code,
+      );
+      mock.restoreAll();
+    }
   });
 
   void test("refuses responses over 1 MB", async () => {

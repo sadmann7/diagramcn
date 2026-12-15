@@ -60,7 +60,7 @@ function publicAddressError() {
 const publicLookup: LookupFunction = (hostname, options, callback) => {
   dns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
     if (error) {
-      callback(error, "");
+      callback(new RegistryFetchError(`Couldn't resolve ${hostname}`, 400), "");
       return;
     }
 
@@ -108,12 +108,9 @@ function assertPublicUrl(url: URL) {
   }
 }
 
-function toFetchError(error: unknown, hostname: string) {
+function toFetchError(error: unknown) {
   for (let cause = error; cause instanceof Error; cause = cause.cause) {
     if (cause instanceof RegistryFetchError) return cause;
-    if ("code" in cause && cause.code === "ENOTFOUND") {
-      return new RegistryFetchError(`Couldn't resolve ${hostname}`, 400);
-    }
   }
   return new RegistryFetchError("Registry didn't respond", 504);
 }
@@ -169,7 +166,7 @@ export async function fetchRegistryJson(
         signal,
       });
     } catch (error) {
-      throw toFetchError(error, url.hostname);
+      throw toFetchError(error);
     }
 
     if (response.status >= 300 && response.status < 400) {
@@ -194,7 +191,7 @@ export async function fetchRegistryJson(
     try {
       text = await readText(response);
     } catch (error) {
-      throw toFetchError(error, url.hostname);
+      throw toFetchError(error);
     }
 
     try {

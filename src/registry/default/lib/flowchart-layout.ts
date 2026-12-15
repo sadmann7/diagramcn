@@ -43,6 +43,7 @@ export const FLOWCHART_EDGE_LINE_HEIGHT = 16;
 
 const MAX_LINE_CHARS = 24;
 const SUBGRAPH_LABEL_HEIGHT = 24;
+const MARGIN = 12;
 
 /**
  * Lays out a parsed flowchart with dagre, with every box centered on its x and y.
@@ -110,12 +111,16 @@ export function layoutFlowchart(flowchart: Flowchart): FlowchartLayout {
   const subgraphs = new Map<string, FlowchartSubgraphLayout>();
   for (const subgraph of flowchart.subgraphs) {
     const box = graph.node(subgraph.id);
+    const title = subgraph.label.replace(/\n/g, " ");
     subgraphs.set(subgraph.id, {
       x: box.x,
       y: box.y - SUBGRAPH_LABEL_HEIGHT / 2,
-      width: box.width,
+      width: Math.max(
+        box.width,
+        measureText(title, FLOWCHART_EDGE_FONT_SIZE) + 24,
+      ),
       height: box.height + SUBGRAPH_LABEL_HEIGHT,
-      lines: [subgraph.label.replace(/\n/g, " ")],
+      lines: [title],
     });
   }
 
@@ -123,13 +128,35 @@ export function layoutFlowchart(flowchart: Flowchart): FlowchartLayout {
   const edges = new Map<string, FlowchartEdgeLayout>();
   for (const edge of flowchart.edges) {
     const data = graph.edge({ v: edge.source, w: edge.target, name: edge.id });
+    const source = nodes.get(edge.source);
+    const target = nodes.get(edge.target);
+    const lines = edgeLines.get(edge.id) ?? [];
+
+    if (source && edge.source === edge.target) {
+      const width = data.width ?? 0;
+      const height = data.height ?? 0;
+      const loop = getSelfLoop(source, shapes.get(edge.source), isVertical);
+      edges.set(edge.id, {
+        points: loop.points,
+        label:
+          lines.length > 0
+            ? {
+                x: loop.end.x + (isVertical ? width / 2 + 4 : 0),
+                y: loop.end.y + (isVertical ? 0 : height / 2 + 4),
+                width,
+                height,
+                lines,
+              }
+            : undefined,
+      });
+      continue;
+    }
+
     const points = (data.points ?? []).map((point: FlowchartPoint) => ({
       x: point.x,
       y: point.y,
     }));
-    const source = nodes.get(edge.source);
-    const target = nodes.get(edge.target);
-    if (source && target && points.length >= 2 && edge.source !== edge.target) {
+    if (source && target && points.length >= 2) {
       points[0] = clipToShape(
         source,
         shapes.get(edge.source),
@@ -144,7 +171,6 @@ export function layoutFlowchart(flowchart: Flowchart): FlowchartLayout {
         points[last]!,
       );
     }
-    const lines = edgeLines.get(edge.id) ?? [];
     edges.set(edge.id, {
       points,
       label:
@@ -160,24 +186,36 @@ export function layoutFlowchart(flowchart: Flowchart): FlowchartLayout {
     });
   }
 
-  let width = graph.graph().width ?? 0;
-  let height = graph.graph().height ?? 0;
-  for (const box of subgraphs.values()) {
-    width = Math.max(width, box.x + box.width / 2 + 12);
-    height = Math.max(height, box.y + box.height / 2 + 12);
-  }
-  const top = Math.min(
-    0,
-    ...[...subgraphs.values()].map((box) => box.y - box.height / 2 - 12),
+  const boxes = [
+    ...nodes.values(),
+    ...subgraphs.values(),
+    ...[...edges.values()].flatMap((edge) => (edge.label ? [edge.label] : [])),
+  ];
+  const points = [...edges.values()].flatMap((edge) => edge.points);
+  const left = Math.min(
+    ...boxes.map((box) => box.x - box.width / 2),
+    ...points.map((point) => point.x),
   );
-  if (top < 0) {
-    for (const box of [...nodes.values(), ...subgraphs.values()]) box.y -= top;
-    for (const edge of edges.values()) {
-      for (const point of edge.points) point.y -= top;
-      if (edge.label) edge.label.y -= top;
-    }
-    height -= top;
+  const top = Math.min(
+    ...boxes.map((box) => box.y - box.height / 2),
+    ...points.map((point) => point.y),
+  );
+  const right = Math.max(
+    ...boxes.map((box) => box.x + box.width / 2),
+    ...points.map((point) => point.x),
+  );
+  const bottom = Math.max(
+    ...boxes.map((box) => box.y + box.height / 2),
+    ...points.map((point) => point.y),
+  );
+  const dx = MARGIN - left;
+  const dy = MARGIN - top;
+  for (const item of [...boxes, ...points]) {
+    item.x += dx;
+    item.y += dy;
   }
+  const width = Math.ceil(right - left + MARGIN * 2);
+  const height = Math.ceil(bottom - top + MARGIN * 2);
 
   return { width, height, nodes, edges, subgraphs };
 }
@@ -242,6 +280,41 @@ export function getEdgePath(points: FlowchartPoint[]) {
     path += ` Q ${point.x} ${point.y} ${end.x} ${end.y}`;
   }
   return path;
+}
+
+function getSelfLoop(
+  box: FlowchartBox,
+  shape: FlowchartNodeShape | undefined,
+  isVertical: boolean,
+) {
+  const reach = 28;
+  const spread = 12;
+  if (isVertical) {
+    const edge = box.x + box.width / 2;
+    const top = { x: edge + reach, y: box.y - spread - 8 };
+    const bottom = { x: edge + reach, y: box.y + spread + 8 };
+    return {
+      points: [
+        clipToShape(box, shape, top, { x: edge, y: box.y - spread }),
+        top,
+        bottom,
+        clipToShape(box, shape, bottom, { x: edge, y: box.y + spread }),
+      ],
+      end: { x: edge + reach, y: box.y },
+    };
+  }
+  const edge = box.y + box.height / 2;
+  const left = { x: box.x - spread - 8, y: edge + reach };
+  const right = { x: box.x + spread + 8, y: edge + reach };
+  return {
+    points: [
+      clipToShape(box, shape, left, { x: box.x - spread, y: edge }),
+      left,
+      right,
+      clipToShape(box, shape, right, { x: box.x + spread, y: edge }),
+    ],
+    end: { x: box.x, y: edge + reach },
+  };
 }
 
 function roundedRect(w: number, h: number, radius: number) {

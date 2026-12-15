@@ -270,6 +270,33 @@ void describe("parseFlowchart errors", () => {
       "flowchart TD\n  A -- Yes B",
       "2:5 Edge label is never closed",
     ],
+    ["dotted cross heads", "flowchart TD\n  A -.-xB", "2:8 Circle and cross"],
+    [
+      "labeled cross heads",
+      "flowchart TD\n  A -- lbl ---xB",
+      "2:15 Circle and cross",
+    ],
+    [
+      "thick labeled circle heads",
+      "flowchart TD\n  A == lbl ===oB",
+      "2:15 Circle and cross",
+    ],
+    [
+      "dotted label cross heads",
+      "flowchart TD\n  A -. lbl .-xB",
+      "2:14 Circle and cross",
+    ],
+    [
+      "long dotted label closes",
+      "flowchart TD\n  A -. text ..-> B",
+      "2:13 Longer dotted",
+    ],
+    ["ellipse nodes", "flowchart TD\n  A(-text-)", "2:4 Ellipse nodes"],
+    [
+      "text after a one-line accDescr block",
+      "flowchart TD\n  accDescr { hello } junk\n  A",
+      "2:22 Expected the end of the line",
+    ],
     [
       "subgraph titles with spaces",
       "flowchart TD\n  subgraph Build stage\n    A\n  end",

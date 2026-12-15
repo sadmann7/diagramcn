@@ -66,7 +66,7 @@ const KEYS: [string[], string][] = [
   ],
   [
     ["→", "←"],
-    "On a node, moves to the next or previous node in source order. On an edge, moves to the next or previous edge from the same node.",
+    "On a node, moves to the next or previous node in source order. On an edge, moves to the next or previous edge out of the same node, or into it after ↑.",
   ],
   [["Home", "End"], "Moves to the first or last node."],
 ];

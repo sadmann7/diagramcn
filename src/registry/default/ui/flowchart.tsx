@@ -111,6 +111,7 @@ function FlowchartView({
   const markerId = `${id}-arrow`;
   const activeMarkerId = `${id}-arrow-active`;
   const itemsRef = React.useRef(new Map<string, SVGGElement>());
+  const hasFocusRef = React.useRef(false);
   const [focus, setFocus] = React.useState<FocusState | null>(null);
   const [announcement, setAnnouncement] = React.useState({
     text: "",
@@ -123,6 +124,20 @@ function FlowchartView({
     focus && (nodes.has(focus.id) || edges.has(focus.id))
       ? focus
       : { id: firstNode?.id ?? "", context: "out" as const };
+
+  const isFocusLost = focus !== null && active !== focus;
+
+  React.useLayoutEffect(() => {
+    if (!isFocusLost || !hasFocusRef.current) return;
+    const current = document.activeElement;
+    if (current && current !== document.body) return;
+    setFocus({ id: active.id, context: "out" });
+    setAnnouncement((previous) => ({
+      text: "The focused item was removed from the chart.",
+      count: previous.count + 1,
+    }));
+    itemsRef.current.get(active.id)?.focus();
+  }, [isFocusLost, active.id]);
 
   const name = label ?? flowchart.title ?? "Flowchart";
   const description = [
@@ -245,6 +260,15 @@ function FlowchartView({
           }}
           className="group/flowchart mx-auto block h-auto max-w-full font-sans"
           onKeyDown={onKeyDown}
+          onFocus={() => {
+            hasFocusRef.current = true;
+          }}
+          onBlur={(event) => {
+            const next = event.relatedTarget;
+            if (next instanceof Node && !event.currentTarget.contains(next)) {
+              hasFocusRef.current = false;
+            }
+          }}
         >
           <defs>
             <ArrowMarker id={markerId} className="text-muted-foreground" />

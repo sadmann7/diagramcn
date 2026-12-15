@@ -112,6 +112,10 @@ const UNSUPPORTED_SHAPES: UnsupportedSyntax[] = [
     message: "Double circle nodes `(((text)))` are unsupported.",
   },
   {
+    pattern: /^\(-/,
+    message: "Ellipse nodes `(-text-)` are unsupported.",
+  },
+  {
     pattern: /^\[\\/,
     message:
       "Trapezoid and back-slanted nodes `[\\text\\]` are unsupported. Use `[/text/]` for input or output.",
@@ -505,6 +509,15 @@ export function parseFlowchart(source: string): FlowchartParseResult {
         return;
       }
       description = value.slice(0, close).trim();
+      const after = value.slice(close + 1);
+      if (after.trim()) {
+        const gap = after.length - after.trimStart().length;
+        fail(
+          indent + trimmed.length - value.length + close + gap + 2,
+          "Expected the end of the line after `}`.",
+          line,
+        );
+      }
       return;
     }
 
@@ -820,7 +833,7 @@ function parseEdge(cursor: LineCursor): ParsedEdge {
     edge = { stroke: "dotted", hasArrow: dotted[2] === ">" };
   } else if (/^-\.\s/.test(rest)) {
     cursor.pos += 2;
-    const close = /\.-(>?)/.exec(cursor.text.slice(cursor.pos));
+    const close = /(\.+)-(>?)/.exec(cursor.text.slice(cursor.pos));
     if (!close) {
       fail(
         start + 1,
@@ -828,9 +841,15 @@ function parseEdge(cursor: LineCursor): ParsedEdge {
       );
     }
     const end = cursor.pos + close.index;
+    if (close[1] !== ".") {
+      fail(
+        end + 1,
+        "Longer dotted edges are unsupported. Close the label with `.->` or `.-`.",
+      );
+    }
     const label = readEdgeLabel(cursor, end);
     cursor.pos = end + close[0].length;
-    edge = { stroke: "dotted", hasArrow: close[1] === ">", label };
+    edge = { stroke: "dotted", hasArrow: close[2] === ">", label };
   } else {
     const solid = /^(-{2,}|={2,})([>ox]?)/.exec(rest);
     if (!solid) {
@@ -893,6 +912,14 @@ function parseEdge(cursor: LineCursor): ParsedEdge {
       cursor.pos += token.length;
       edge = { stroke, hasArrow: isArrow };
     }
+  }
+
+  const head = cursor.text[cursor.pos];
+  if (!edge.hasArrow && (head === "o" || head === "x")) {
+    fail(
+      cursor.pos + 1,
+      "Circle and cross arrowheads are unsupported. End the edge with `>` or put a space before the node id.",
+    );
   }
 
   if (cursor.text[cursor.pos] === "|") {

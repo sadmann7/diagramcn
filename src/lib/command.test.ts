@@ -24,4 +24,10 @@ describe("getShellArgument", () => {
     assert.equal(getShellArgument("a; rm -rf ~"), "'a; rm -rf ~'");
     assert.equal(getShellArgument("it's"), "'it'\\''s'");
   });
+
+  test("refuses values a package manager would read as options", () => {
+    for (const value of ["--registry=https://evil.example/", "-y", ""]) {
+      assert.equal(getShellArgument(value), null, value);
+    }
+  });
 });

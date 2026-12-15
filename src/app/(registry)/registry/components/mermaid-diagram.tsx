@@ -537,7 +537,7 @@ export function MermaidDiagram({
               <CodeBlock
                 code={`${
                   getPackageManagerCommands(packageManager ?? "pnpm").dlx
-                } shadcn@latest add ${getShellArgument(String(registryData.$schema))}`}
+                } shadcn@latest add ${getShellArgument(String(registryData.$schema)) ?? ""}`}
                 language="bash"
                 className="max-h-[60svh] overflow-auto"
                 style={{

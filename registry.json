@@ -1,0 +1,28 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "diagramcn",
+  "homepage": "https://diagramcn.com",
+  "items": [
+    {
+      "name": "flowchart",
+      "type": "registry:ui",
+      "title": "Flowchart",
+      "description": "A flowchart drawn from Mermaid text that screen reader and keyboard users can follow edge by edge.",
+      "dependencies": ["@dagrejs/dagre@^3.1.4"],
+      "files": [
+        {
+          "path": "src/registry/default/ui/flowchart.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/registry/default/lib/flowchart-layout.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/registry/default/lib/flowchart-parser.ts",
+          "type": "registry:lib"
+        }
+      ]
+    }
+  ]
+}

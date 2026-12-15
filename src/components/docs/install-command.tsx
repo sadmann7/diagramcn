@@ -31,7 +31,7 @@ export function InstallCommand({ args }: InstallCommandProps) {
         ))}
       </TabsList>
       {Object.entries(RUNNERS).map(([manager, runner]) => (
-        <TabsContent key={manager} value={manager}>
+        <TabsContent key={manager} value={manager} className="relative">
           <CodeBlock
             code={`${runner} shadcn@latest ${args}`}
             language="bash"

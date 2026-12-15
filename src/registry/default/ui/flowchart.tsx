@@ -265,9 +265,16 @@ function FlowchartView({
           }}
           onBlur={(event) => {
             const next = event.relatedTarget;
-            if (next instanceof Node && !event.currentTarget.contains(next)) {
-              hasFocusRef.current = false;
+            if (next instanceof Node) {
+              if (!event.currentTarget.contains(next)) {
+                hasFocusRef.current = false;
+              }
+              return;
             }
+            const target = event.target;
+            queueMicrotask(() => {
+              if (target.isConnected) hasFocusRef.current = false;
+            });
           }}
         >
           <defs>

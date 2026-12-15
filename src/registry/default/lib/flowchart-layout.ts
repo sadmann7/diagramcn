@@ -111,21 +111,24 @@ export function layoutFlowchart(flowchart: Flowchart): FlowchartLayout {
   const subgraphs = new Map<string, FlowchartSubgraphLayout>();
   for (const subgraph of flowchart.subgraphs) {
     const box = graph.node(subgraph.id);
-    const title = subgraph.label.replace(/\n/g, " ");
     subgraphs.set(subgraph.id, {
       x: box.x,
       y: box.y - SUBGRAPH_LABEL_HEIGHT / 2,
-      width: Math.max(
-        box.width,
-        measureText(title, FLOWCHART_EDGE_FONT_SIZE) + 24,
-      ),
+      width: box.width,
       height: box.height + SUBGRAPH_LABEL_HEIGHT,
-      lines: [title],
+      lines: [
+        truncateText(
+          subgraph.label.replace(/\n/g, " "),
+          box.width - 20,
+          FLOWCHART_EDGE_FONT_SIZE,
+        ),
+      ],
     });
   }
 
   const shapes = new Map(flowchart.nodes.map((node) => [node.id, node.shape]));
   const edges = new Map<string, FlowchartEdgeLayout>();
+  const loopCounts = new Map<string, number>();
   for (const edge of flowchart.edges) {
     const data = graph.edge({ v: edge.source, w: edge.target, name: edge.id });
     const source = nodes.get(edge.source);
@@ -135,7 +138,14 @@ export function layoutFlowchart(flowchart: Flowchart): FlowchartLayout {
     if (source && edge.source === edge.target) {
       const width = data.width ?? 0;
       const height = data.height ?? 0;
-      const loop = getSelfLoop(source, shapes.get(edge.source), isVertical);
+      const index = loopCounts.get(edge.source) ?? 0;
+      loopCounts.set(edge.source, index + 1);
+      const loop = getSelfLoop(
+        source,
+        shapes.get(edge.source),
+        isVertical,
+        index,
+      );
       edges.set(edge.id, {
         points: loop.points,
         label:
@@ -286,8 +296,9 @@ function getSelfLoop(
   box: FlowchartBox,
   shape: FlowchartNodeShape | undefined,
   isVertical: boolean,
+  index: number,
 ) {
-  const reach = 28;
+  const reach = 28 + index * 20;
   const spread = 12;
   if (isVertical) {
     const edge = box.x + box.width / 2;
@@ -364,6 +375,18 @@ function wrapText(text: string) {
     lines.push(line);
   }
   return lines;
+}
+
+function truncateText(text: string, maxWidth: number, fontSize: number) {
+  if (measureText(text, fontSize) <= maxWidth) return text;
+  const chars = [...text];
+  while (
+    chars.length > 1 &&
+    measureText(`${chars.join("")}…`, fontSize) > maxWidth
+  ) {
+    chars.pop();
+  }
+  return `${chars.join("").trimEnd()}…`;
 }
 
 function measureLines(lines: string[], fontSize: number) {

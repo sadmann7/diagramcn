@@ -20,14 +20,26 @@ function assertInside(
   assert.ok(box.y + box.height / 2 <= result.height, "ends below the canvas");
 }
 
-void test("keeps long subgraph titles inside their box and the canvas", () => {
+void test("shortens subgraph titles that are wider than their group", () => {
   const result = layout(
-    "flowchart TD\n  subgraph s [Deployment to the production cluster]\n    A\n  end",
+    "flowchart TD\n  R --> X & A & Y\n  subgraph s [A very long deployment group title here]\n    A\n  end",
   );
   const box = result.subgraphs.get("s");
-  assert.ok(box);
-  assert.ok(box.width >= 200, `box is ${box.width}px wide`);
-  assertInside(result, box);
+  const outside = result.nodes.get("X");
+  assert.ok(box && outside);
+  assert.match(box.lines[0] ?? "", /…$/);
+  assert.ok(
+    Math.abs(outside.x - box.x) >= box.width / 2,
+    "a node outside the group is drawn inside its box",
+  );
+});
+
+void test("spreads several self-loops on one node apart", () => {
+  const result = layout("flowchart TD\n  A --> A\n  A -->|again| A");
+  const first = result.edges.get("A->A")?.points[1];
+  const second = result.edges.get("A->A#2")?.points[1];
+  assert.ok(first && second);
+  assert.notDeepEqual(first, second);
 });
 
 void test("keeps every node, group and label inside the canvas", () => {

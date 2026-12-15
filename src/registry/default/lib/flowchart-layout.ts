@@ -128,7 +128,7 @@ export function layoutFlowchart(flowchart: Flowchart): FlowchartLayout {
 
   const shapes = new Map(flowchart.nodes.map((node) => [node.id, node.shape]));
   const edges = new Map<string, FlowchartEdgeLayout>();
-  const loopCounts = new Map<string, number>();
+  const loopReach = new Map<string, number>();
   for (const edge of flowchart.edges) {
     const data = graph.edge({ v: edge.source, w: edge.target, name: edge.id });
     const source = nodes.get(edge.source);
@@ -138,13 +138,16 @@ export function layoutFlowchart(flowchart: Flowchart): FlowchartLayout {
     if (source && edge.source === edge.target) {
       const width = data.width ?? 0;
       const height = data.height ?? 0;
-      const index = loopCounts.get(edge.source) ?? 0;
-      loopCounts.set(edge.source, index + 1);
+      const reach = loopReach.get(edge.source) ?? 28;
+      loopReach.set(
+        edge.source,
+        reach + 20 + (lines.length > 0 ? (isVertical ? width : height) + 8 : 0),
+      );
       const loop = getSelfLoop(
         source,
         shapes.get(edge.source),
         isVertical,
-        index,
+        reach,
       );
       edges.set(edge.id, {
         points: loop.points,
@@ -296,9 +299,8 @@ function getSelfLoop(
   box: FlowchartBox,
   shape: FlowchartNodeShape | undefined,
   isVertical: boolean,
-  index: number,
+  reach: number,
 ) {
-  const reach = 28 + index * 20;
   const spread = 12;
   if (isVertical) {
     const edge = box.x + box.width / 2;
@@ -379,7 +381,9 @@ function wrapText(text: string) {
 
 function truncateText(text: string, maxWidth: number, fontSize: number) {
   if (measureText(text, fontSize) <= maxWidth) return text;
-  const chars = [...text];
+  const chars = [
+    ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text),
+  ].map((part) => part.segment);
   while (
     chars.length > 1 &&
     measureText(`${chars.join("")}…`, fontSize) > maxWidth
@@ -399,6 +403,7 @@ function measureText(text: string, fontSize: number) {
     if (/[ilj.,:;'|!]/.test(char)) width += 0.28;
     else if (/[frt ()[\]{}\-"]/.test(char)) width += 0.36;
     else if (/[mwMW@%]/.test(char)) width += 0.86;
+    else if ((char.codePointAt(0) ?? 0) >= 0x2e80) width += 1;
     else if (/[A-Z0-9?#&]/.test(char)) width += 0.66;
     else width += 0.55;
   }

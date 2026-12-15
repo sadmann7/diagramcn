@@ -35,11 +35,14 @@ void test("shortens subgraph titles that are wider than their group", () => {
 });
 
 void test("spreads several self-loops on one node apart", () => {
-  const result = layout("flowchart TD\n  A --> A\n  A -->|again| A");
-  const first = result.edges.get("A->A")?.points[1];
-  const second = result.edges.get("A->A#2")?.points[1];
-  assert.ok(first && second);
-  assert.notDeepEqual(first, second);
+  const result = layout("flowchart TD\n  A -->|one| A\n  A -->|two| A");
+  const first = result.edges.get("A->A");
+  const second = result.edges.get("A->A#2");
+  assert.ok(first?.label && second?.label && second.points[1]);
+  assert.ok(
+    first.label.x + first.label.width / 2 < second.points[1].x,
+    "the second loop runs through the first label",
+  );
 });
 
 void test("keeps every node, group and label inside the canvas", () => {

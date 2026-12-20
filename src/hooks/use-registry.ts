@@ -35,10 +35,8 @@ function updateStorage(key: string, value: unknown) {
   if (typeof window === "undefined") return;
 
   try {
-    const valueToStore = JSON.stringify(value);
-    setTimeout(() => {
-      localStorage.setItem(key, valueToStore);
-    }, 0);
+    if (value === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
   } catch (error) {
     console.error(`Failed to store ${key} in localStorage:`, error);
   }
@@ -93,11 +91,11 @@ function createRegistryStore() {
     if (partial.registryData !== undefined) {
       updateStorage(REGISTRY_DATA_KEY, state.registryData);
     }
-    if (partial.registryJson !== undefined) {
+    if ("registryJson" in partial) {
       updateStorage(REGISTRY_JSON_KEY, state.registryJson);
     }
-    if (partial.registryMermaid !== undefined) {
-      updateStorage(REGISTRY_MERMAID_KEY, state.registryMermaid);
+    if ("registryMermaid" in partial && !state.registryMermaid) {
+      updateStorage(REGISTRY_MERMAID_KEY, undefined);
     }
 
     for (const listener of listeners) {
@@ -105,18 +103,36 @@ function createRegistryStore() {
     }
   }
 
-  async function getRegistryData(url: string | null) {
-    if (!url) {
-      setState({
-        registryData: null,
-        registryJson: undefined,
-        registryMermaid: undefined,
-        isPending: false,
-      });
-      return;
-    }
+  async function generateMermaid() {
+    const { registryUrl, registryData } = state;
+    if (!registryUrl || !registryData) return;
 
     setState({ isPending: true });
+    let registryMermaid: string | undefined;
+    try {
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        body: JSON.stringify({ url: registryUrl }),
+      });
+      if (response.ok) registryMermaid = await response.text();
+    } catch (error) {
+      console.error("Error generating Mermaid diagram:", error);
+    }
+
+    if (state.registryData === registryData) {
+      setState({ registryMermaid, isPending: false });
+    }
+  }
+
+  async function getRegistryData(url: string | null) {
+    setState({
+      registryUrl: url,
+      registryData: null,
+      registryJson: undefined,
+      registryMermaid: undefined,
+      isPending: !!url,
+    });
+    if (!url) return;
 
     try {
       const response = await fetch("/api/registry", {
@@ -132,29 +148,15 @@ function createRegistryStore() {
 
       const data = await response.json();
       const registryData = registryItemSchema.parse(data);
-      const registryJson = JSON.stringify(registryData, null, 2);
-
-      const mermaidResponse = await fetch("/api/generate", {
-        method: "POST",
-        body: JSON.stringify({ url }),
-      });
-
-      const registryMermaid = await mermaidResponse.text();
-
+      if (url !== state.registryUrl) return;
       setState({
         registryData,
-        registryJson,
-        registryMermaid,
-        isPending: false,
+        registryJson: JSON.stringify(registryData, null, 2),
       });
+      await generateMermaid();
     } catch (error) {
       console.error("Error fetching or parsing registry data:", error);
-      setState({
-        registryData: null,
-        registryJson: undefined,
-        registryMermaid: undefined,
-        isPending: false,
-      });
+      if (url === state.registryUrl) setState({ isPending: false });
     }
   }
 
@@ -170,14 +172,15 @@ function createRegistryStore() {
     getRegistryMermaid: () => state.registryMermaid,
     getIsPending: () => state.isPending,
     onRegistryUrlChange: (url: string | null) => {
-      setState({ registryUrl: url });
       void getRegistryData(url);
     },
     onRegistryJsonChange: (json: string | undefined) => {
       setState({ registryJson: json });
     },
-    onRegistryMermaidChange: (mermaid: string | undefined) => {
-      setState({ registryMermaid: mermaid });
+    onRetry: generateMermaid,
+    onMermaidRender: (code: string | undefined) => {
+      if (code) updateStorage(REGISTRY_MERMAID_KEY, code);
+      else setState({ registryMermaid: undefined });
     },
   };
 }
@@ -230,7 +233,8 @@ export function useRegistry() {
     registryJson: state.registryJson,
     onRegistryJsonChange: registryStore.onRegistryJsonChange,
     registryMermaid: state.registryMermaid,
-    onRegistryMermaidChange: registryStore.onRegistryMermaidChange,
+    onRetry: registryStore.onRetry,
+    onMermaidRender: registryStore.onMermaidRender,
     isPending: state.isPending,
   };
 }

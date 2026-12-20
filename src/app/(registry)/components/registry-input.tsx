@@ -90,16 +90,14 @@ export function RegistryInput({ className, ...props }: RegistryInputProps) {
       >
         {isPending ? <Loader className="animate-spin" /> : <ArrowRight />}
       </Button>
-      {isInvalid && (
-        <p
-          id="registry-error"
-          role="alert"
-          className="mt-2 text-sm text-destructive"
-        >
-          Enter a name like button, a command like npx shadcn add button, or an
-          HTTPS registry URL.
-        </p>
-      )}
+      <p
+        id="registry-error"
+        role="alert"
+        className="mt-2 px-2 text-sm text-destructive sm:px-0"
+      >
+        {isInvalid &&
+          "Enter a name like button, a command like npx shadcn add button, or an HTTPS registry URL."}
+      </p>
     </div>
   );
 }

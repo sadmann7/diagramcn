@@ -81,6 +81,7 @@ export function RegistryInput({ className, ...props }: RegistryInputProps) {
         autoFocus
       />
       <Button
+        aria-label="Visualize registry"
         variant="ghost"
         size="icon"
         className="absolute top-0 right-0 h-full rounded-l-none text-muted-foreground hover:text-foreground hover:dark:bg-transparent"

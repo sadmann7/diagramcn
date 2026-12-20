@@ -33,6 +33,7 @@ export function ActionButton({
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
+            aria-label={tooltip}
             variant="ghost"
             size="icon"
             className={cn(

@@ -17,30 +17,29 @@ export function RegistryInput({ className, ...props }: RegistryInputProps) {
   const [isPending, startTransition] = React.useTransition();
   const { onRegistryUrlChange } = useRegistry();
   const [input, setInput] = React.useState("");
+  const [isInvalid, setIsInvalid] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   const onInputChange = React.useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
       setInput(event.target.value);
+      setIsInvalid(false);
     },
     [],
   );
 
   const onSubmit = React.useCallback(() => {
-    if (!input.trim()) return;
-
-    const command = input.trim();
-    const parsedCommand = parseRegistryCommand(command) ?? command;
-
-    try {
-      startTransition(() => {
-        new URL(parsedCommand);
-        onRegistryUrlChange(parsedCommand);
-        router.push("/registry");
-      });
-    } catch {
-      console.error("Invalid registry URL");
+    const url = parseRegistryCommand(input);
+    if (!url) {
+      setIsInvalid(true);
+      inputRef.current?.focus();
+      return;
     }
+
+    startTransition(() => {
+      onRegistryUrlChange(url);
+      router.push("/registry");
+    });
   }, [input, router, onRegistryUrlChange]);
 
   const onInputKeyDown = React.useCallback(
@@ -73,6 +72,8 @@ export function RegistryInput({ className, ...props }: RegistryInputProps) {
     <div className={cn("relative h-12 w-full max-w-2xl", className)} {...props}>
       <Input
         ref={inputRef}
+        aria-invalid={isInvalid}
+        aria-describedby={isInvalid ? "registry-error" : undefined}
         placeholder="Type registry here..."
         className="h-full pr-10"
         value={input}
@@ -89,6 +90,16 @@ export function RegistryInput({ className, ...props }: RegistryInputProps) {
       >
         {isPending ? <Loader className="animate-spin" /> : <ArrowRight />}
       </Button>
+      {isInvalid && (
+        <p
+          id="registry-error"
+          role="alert"
+          className="mt-2 text-sm text-destructive"
+        >
+          Enter a name like button, a command like npx shadcn add button, or an
+          HTTPS registry URL.
+        </p>
+      )}
     </div>
   );
 }

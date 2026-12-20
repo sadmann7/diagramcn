@@ -61,10 +61,7 @@ type Size = { width: number; height: number };
 export function isContentImage(value: Text) {
   if (typeof value !== "string") return false;
 
-  const isImageURL = /(https?:\/\/.*\.(?:png|jpg|gif|svg))/i.test(value);
-  const isBase64 = value.startsWith("data:image/") && value.includes("base64");
-
-  return isImageURL || isBase64;
+  return value.startsWith("data:image/") && value.includes("base64");
 }
 
 export function calculateLines(text: Text): string {

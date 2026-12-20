@@ -46,7 +46,7 @@ export function Registry() {
           <p role="status">
             {isPending
               ? "Generating Mermaid diagram…"
-              : "Mermaid generation failed. Showing the JSON diagram."}
+              : "Mermaid diagram unavailable. Showing the JSON diagram."}
           </p>
           <Button
             variant="outline"

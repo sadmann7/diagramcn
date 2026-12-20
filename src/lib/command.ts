@@ -4,7 +4,9 @@ export function parseRegistryCommand(command: string): string | null {
   const item = command
     .trim()
     .split(/\s+/)
-    .filter((arg) => !["-y", "--yes", "-o", "--overwrite"].includes(arg))
+    .filter(
+      (arg) => !["-y", "--yes", "-o", "--overwrite", "--bun"].includes(arg),
+    )
     .join(" ")
     .replace(
       /^(?:npx|pnpm dlx|yarn dlx|bunx|bun x) shadcn(?:-ui)?(?:@\S+)? (?:add|init(?= ["']?https:\/\/)) /,

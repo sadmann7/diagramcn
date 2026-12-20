@@ -14,6 +14,7 @@ void describe("parseRegistryCommand", () => {
       "pnpm dlx shadcn@4.0.0 add button",
       "yarn dlx shadcn add button",
       "bunx shadcn add button",
+      "bunx --bun shadcn@latest add button",
       "bun x shadcn add button",
     ]) {
       assert.equal(
@@ -30,6 +31,10 @@ void describe("parseRegistryCommand", () => {
     assert.equal(parseRegistryCommand(`npx shadcn add "${url}"`), url);
     assert.equal(parseRegistryCommand(`npx shadcn add -y ${url} -o`), url);
     assert.equal(parseRegistryCommand(`npx shadcn@latest init ${url}`), url);
+    assert.equal(
+      parseRegistryCommand(`bunx --bun shadcn@latest add ${url}`),
+      url,
+    );
   });
 
   void test("rejects inputs that don't identify a single item", () => {

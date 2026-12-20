@@ -32,7 +32,7 @@ export function Registry() {
   return (
     <div className="relative h-[calc(100svh-60px)] px-4 sm:px-6">
       <Tooltip delayDuration={700}>
-        <label className="absolute bottom-4 left-4 z-50 flex w-fit cursor-pointer items-center gap-2 rounded-sm border bg-background p-2 text-xs select-none sm:-top-12 sm:right-24 sm:bottom-auto sm:left-auto">
+        <label className="absolute bottom-24 left-4 z-50 flex w-fit cursor-pointer items-center gap-2 rounded-sm border bg-background p-2 text-xs select-none sm:-top-12 sm:right-24 sm:bottom-auto sm:left-auto sm:flex-row-reverse">
           JSON mode
           <TooltipTrigger asChild>
             <Switch
@@ -44,11 +44,11 @@ export function Registry() {
           </TooltipTrigger>
         </label>
         <TooltipContent
-          side="bottom"
+          side="left"
           sideOffset={8}
-          className="w-[210px] rounded-sm border bg-background text-balance text-accent-foreground [&>span]:hidden"
+          className="w-40 rounded-sm border bg-background text-balance text-accent-foreground [&>span]:hidden"
         >
-          <p>Toggle between Mermaid diagram and JSON diagram view</p>
+          <p>Switch between Mermaid and JSON diagrams</p>
         </TooltipContent>
       </Tooltip>
       {isJsonDiagram ? (

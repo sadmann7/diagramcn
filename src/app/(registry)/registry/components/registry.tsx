@@ -51,8 +51,9 @@ export function Registry() {
           <Button
             variant="outline"
             size="sm"
-            disabled={isPending}
-            onClick={onRetry}
+            aria-disabled={isPending}
+            className="aria-disabled:opacity-50"
+            onClick={isPending ? undefined : onRetry}
           >
             Retry
           </Button>

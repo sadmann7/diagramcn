@@ -37,6 +37,7 @@ export function Registry() {
           <TooltipTrigger asChild>
             <Switch
               checked={isJsonDiagram}
+              data-state={isJsonDiagram ? "checked" : "unchecked"}
               onCheckedChange={setIsJsonDiagram}
               className="bg-accent"
             />

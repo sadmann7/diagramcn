@@ -9,6 +9,8 @@ void describe("parseRegistryCommand", () => {
       "button",
       "npx shadcn add button",
       "npx shadcn@latest add button",
+      "npx shadcn@latest add button --overwrite",
+      "npx --yes shadcn-ui@latest add -y button",
       "pnpm dlx shadcn@4.0.0 add button",
       "yarn dlx shadcn add button",
       "bunx shadcn add button",
@@ -26,6 +28,8 @@ void describe("parseRegistryCommand", () => {
     const url = "https://example.com/r/base-nova/number-field.json";
     assert.equal(parseRegistryCommand(url), url);
     assert.equal(parseRegistryCommand(`npx shadcn add "${url}"`), url);
+    assert.equal(parseRegistryCommand(`npx shadcn add -y ${url} -o`), url);
+    assert.equal(parseRegistryCommand(`npx shadcn@latest init ${url}`), url);
   });
 
   void test("rejects inputs that don't identify a single item", () => {

@@ -3,8 +3,11 @@ export const packageManagers = ["pnpm", "npm", "yarn", "bun"] as const;
 export function parseRegistryCommand(command: string): string | null {
   const item = command
     .trim()
+    .split(/\s+/)
+    .filter((arg) => !["-y", "--yes", "-o", "--overwrite"].includes(arg))
+    .join(" ")
     .replace(
-      /^(?:npx|pnpm dlx|yarn dlx|bunx|bun x)\s+shadcn(?:@[^\s]+)?\s+add\s+/,
+      /^(?:npx|pnpm dlx|yarn dlx|bunx|bun x) shadcn(?:-ui)?(?:@\S+)? (?:add|init(?= ["']?https:\/\/)) /,
       "",
     )
     .replace(/^(["'])(.+)\1$/, "$2");
@@ -14,8 +17,9 @@ export function parseRegistryCommand(command: string): string | null {
   }
 
   if (!/^https:\/\/[^\s"']+$/i.test(item)) return null;
-  const url = URL.parse(item);
-  return url && !url.username && !url.password ? item : null;
+  if (!URL.canParse(item)) return null;
+  const url = new URL(item);
+  return url.username || url.password ? null : item;
 }
 
 export function getShellArgument(value: string) {

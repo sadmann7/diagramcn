@@ -29,7 +29,7 @@ interface MermaidDiagramProps extends React.ComponentProps<"div"> {
   code: string;
   registryData: RegistryItem;
   theme?: MermaidConfig["theme"];
-  isPending: boolean;
+  onMermaidRender: (code: string | undefined) => void;
 }
 
 export function MermaidDiagram({
@@ -37,12 +37,11 @@ export function MermaidDiagram({
   registryData,
   theme = "neutral",
   className,
-  isPending,
+  onMermaidRender,
   ...props
 }: MermaidDiagramProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const panZoomRef = React.useRef<SvgPanZoom.Instance | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [showNodeDialog, setShowNodeDialog] = React.useState(false);
   const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(
@@ -59,10 +58,9 @@ export function MermaidDiagram({
     string | undefined
   >(undefined);
 
-  const isGenerating = isPending || isLoading;
-
   React.useEffect(() => {
     const currentContainer = containerRef.current;
+    let canceled = false;
     let panZoomInstance: SvgPanZoom.Instance | null = null;
 
     async function onDiagramLoad() {
@@ -81,10 +79,10 @@ export function MermaidDiagram({
 
       try {
         setIsLoading(true);
-        setError(null);
 
         mermaid.initialize({
           startOnLoad: false,
+          suppressErrorRendering: true,
           theme: theme,
           htmlLabels: true,
           securityLevel: "strict",
@@ -164,6 +162,7 @@ export function MermaidDiagram({
             code,
           );
 
+          if (canceled) return;
           if (containerRef.current === currentContainer) {
             currentContainer.innerHTML = svg;
 
@@ -214,22 +213,16 @@ export function MermaidDiagram({
                   });
                 }
               }
+              onMermaidRender(code);
+              setIsLoading(false);
             } else {
-              console.warn("Could not find SVG element after rendering.");
+              onMermaidRender(undefined);
             }
-          } else {
-            console.warn("Container ref changed during async render.");
           }
-        } else {
-          console.warn("Container ref was initially null.");
         }
-
-        setIsLoading(false);
-      } catch (error) {
-        setError(
-          error instanceof Error ? error.message : "Failed to render diagram",
-        );
-        setIsLoading(false);
+      } catch {
+        if (canceled) return;
+        onMermaidRender(undefined);
 
         if (panZoomRef.current) {
           try {
@@ -252,6 +245,7 @@ export function MermaidDiagram({
     void onDiagramLoad();
 
     return () => {
+      canceled = true;
       if (panZoomInstance) {
         try {
           panZoomInstance.destroy();
@@ -281,7 +275,7 @@ export function MermaidDiagram({
         }
       }
     };
-  }, [code, theme, registryData]);
+  }, [code, theme, registryData, onMermaidRender]);
 
   const onZoomIn = React.useCallback(() => {
     panZoomRef.current?.zoomIn();
@@ -406,20 +400,12 @@ export function MermaidDiagram({
 
   return (
     <div className="relative size-full overflow-hidden">
-      {isGenerating ? (
+      {isLoading ? (
         <div
           role="status"
           className="absolute inset-0 z-20 flex items-center justify-center bg-background/50"
         >
           <div className="size-20 animate-spin rounded-full border-b-2 border-current" />
-        </div>
-      ) : error ? (
-        <div
-          role="alert"
-          className="absolute inset-x-4 top-4 z-20 rounded-lg border border-destructive bg-destructive/10 p-4 text-destructive"
-        >
-          <h3 className="font-semibold">Error rendering diagram</h3>
-          <p className="mt-1 text-sm">{error}</p>
         </div>
       ) : null}
       <div
@@ -430,7 +416,7 @@ export function MermaidDiagram({
         <ActionButton
           tooltip="Copy Mermaid code"
           className="rounded-r-none"
-          disabled={isGenerating || !!error || isCopied}
+          disabled={isLoading || isCopied}
           onClick={onCopyCode}
         >
           {isCopied ? <Check /> : <Copy />}
@@ -438,7 +424,7 @@ export function MermaidDiagram({
         <ActionButton
           tooltip="Export as PNG"
           className="rounded-none"
-          disabled={isGenerating || !!error}
+          disabled={isLoading}
           onClick={onExportPNG}
         >
           <Download />
@@ -446,7 +432,7 @@ export function MermaidDiagram({
         <ActionButton
           tooltip="Reset view"
           onClick={onResetView}
-          disabled={isGenerating || !!error}
+          disabled={isLoading}
           className="rounded-none"
         >
           <Maximize />
@@ -454,7 +440,7 @@ export function MermaidDiagram({
         <ActionButton
           tooltip="Zoom out"
           className="rounded-none"
-          disabled={isGenerating || !!error}
+          disabled={isLoading}
           onClick={onZoomOut}
         >
           <Minus />
@@ -462,7 +448,7 @@ export function MermaidDiagram({
         <ActionButton
           tooltip="Zoom in"
           onClick={onZoomIn}
-          disabled={isGenerating || !!error}
+          disabled={isLoading}
           className="rounded-l-none"
         >
           <Plus />
@@ -470,7 +456,7 @@ export function MermaidDiagram({
       </div>
       <div
         ref={containerRef}
-        className={cn("size-full", isGenerating && "invisible", className)}
+        className={cn("size-full", isLoading && "invisible", className)}
         {...props}
       />
       <Dialog open={showNodeDialog} onOpenChange={setShowNodeDialog}>

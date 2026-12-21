@@ -1,31 +1,27 @@
 export const packageManagers = ["pnpm", "npm", "yarn", "bun"] as const;
 
 export function parseRegistryCommand(command: string): string | null {
-  const urlMatch = command.match(/https:\/\/[^"\s]+/);
-  if (urlMatch) {
-    return urlMatch[0];
+  const item = command
+    .trim()
+    .split(/\s+/)
+    .filter(
+      (arg) => !["-y", "--yes", "-o", "--overwrite", "--bun"].includes(arg),
+    )
+    .join(" ")
+    .replace(
+      /^(?:npx|pnpm dlx|yarn dlx|bunx|bun x) shadcn(?:-ui)?(?:@\S+)? (?:add|init(?= ["']?https:\/\/)) /,
+      "",
+    )
+    .replace(/^(["'])(.+)\1$/, "$2");
+
+  if (/^[a-z0-9][a-z0-9-]*$/.test(item)) {
+    return `https://ui.shadcn.com/r/styles/default/${item}.json`;
   }
 
-  const packageManagers = [
-    { prefix: "npx shadcn", command: "npx" },
-    { prefix: "yarn dlx shadcn", command: "yarn" },
-    { prefix: "pnpm dlx shadcn", command: "pnpm" },
-    { prefix: "bunx shadcn", command: "bun" },
-  ] as const;
-
-  for (const { prefix } of packageManagers) {
-    if (command.startsWith(prefix)) {
-      const match = command.match(
-        new RegExp(`${prefix}@?([^\\s]+)\\s+add\\s+([^\\s]+)`),
-      );
-      if (!match) continue;
-
-      const [, , component] = match;
-      return `https://ui.shadcn.com/r/styles/default/${component}.json`;
-    }
-  }
-
-  return null;
+  if (!/^https:\/\/[^\s"']+$/i.test(item)) return null;
+  if (!URL.canParse(item)) return null;
+  const url = new URL(item);
+  return url.username || url.password ? null : item;
 }
 
 export function getShellArgument(value: string) {

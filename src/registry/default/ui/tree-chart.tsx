@@ -22,8 +22,7 @@ import {
 type TreeChartVariant = "tree" | "org";
 
 interface TreeChartCard extends TreeChartSize {
-  nameLines: number;
-  roleLines: number;
+  isWrapped: boolean;
 }
 
 interface TreeChartModel {
@@ -35,6 +34,8 @@ interface TreeChartModel {
 const TYPEAHEAD_TIMEOUT = 500;
 const NAME_LINE_HEIGHT = 20;
 const ROLE_LINE_HEIGHT = 16;
+const MAX_TREE_LINES = 3;
+const MAX_ORG_LINES = 2;
 
 const NAVIGATION_HINT =
   "Arrow keys move through the tree. Enter opens or closes a branch.";
@@ -78,6 +79,7 @@ function TreeChartRoot({
   ...props
 }: TreeChartRootProps) {
   const result = React.useMemo(() => buildModel(chart), [chart]);
+  const [toggled, setToggled] = React.useState(new Map<string, boolean>());
 
   if ("errors" in result) {
     return (
@@ -92,6 +94,8 @@ function TreeChartRoot({
   return (
     <TreeChartView
       model={result}
+      toggled={toggled}
+      setToggled={setToggled}
       variant={variant}
       label={label}
       defaultDepth={defaultDepth}
@@ -105,11 +109,15 @@ function TreeChartRoot({
 
 interface TreeChartViewProps extends Omit<TreeChartRootProps, "chart"> {
   model: TreeChartModel;
+  toggled: Map<string, boolean>;
+  setToggled: React.Dispatch<React.SetStateAction<Map<string, boolean>>>;
   defaultDepth: number;
 }
 
 function TreeChartView({
   model,
+  toggled,
+  setToggled,
   variant,
   label,
   defaultDepth,
@@ -128,7 +136,6 @@ function TreeChartView({
   const isRecoveringRef = React.useRef(false);
   const anchorRef = React.useRef<{ id: string; rect: DOMRect } | null>(null);
   const typeaheadRef = React.useRef({ text: "", time: 0 });
-  const [toggled, setToggled] = React.useState(new Map<string, boolean>());
   const [focusedId, setFocusedId] = React.useState<string | null>(null);
   const [announcement, setAnnouncement] = React.useState("");
 
@@ -147,6 +154,7 @@ function TreeChartView({
     return { visible, cards, layout };
   }, [tree, toggled, defaultDepth, variant, hasImages]);
 
+  const firstRoot = tree.roots[0] ?? "";
   const activeId = getActiveId(focusedId, tree, layout);
   const isFocusLost = focusedId !== null && !tree.nodes.has(focusedId);
 
@@ -161,18 +169,20 @@ function TreeChartView({
 
   React.useLayoutEffect(() => {
     const viewport = viewportRef.current;
-    const root = viewport?.querySelector('[role="treeitem"]');
+    const root = itemsRef.current.get(firstRoot);
     if (!viewport || !root) return;
     const outer = viewport.getBoundingClientRect();
     const inner = root.getBoundingClientRect();
     if (isVertical) {
       viewport.scrollLeft +=
         inner.left + inner.width / 2 - outer.left - outer.width / 2;
+      viewport.scrollTop = 0;
     } else {
       viewport.scrollTop +=
         inner.top + inner.height / 2 - outer.top - outer.height / 2;
+      viewport.scrollLeft = 0;
     }
-  }, [isVertical]);
+  }, [isVertical, firstRoot]);
 
   React.useLayoutEffect(() => {
     const anchor = anchorRef.current;
@@ -192,6 +202,12 @@ function TreeChartView({
 
   function onItemFocus(id: string) {
     setFocusedId(id);
+    // Browsers don't scroll to a focused card that is already partly in view.
+    // A pointer's focus stays put, so the card is still under it on release.
+    const item = itemsRef.current.get(id);
+    if (item?.matches(":focus-visible")) {
+      item.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     setAnnouncement(
       isRecoveringRef.current
         ? "The focused node was removed from the tree."
@@ -389,7 +405,6 @@ function TreeChartView({
                 {variant === "org" ? (
                   <OrgChartCard
                     node={node}
-                    card={card}
                     hasPicture={hasImages}
                     image={
                       images && Object.hasOwn(images, node.id)
@@ -458,17 +473,26 @@ function TreeChartCardText({ node, card }: TreeChartCardTextProps) {
       title={node.label}
       className="flex size-full items-center justify-center px-3 text-center text-sm"
     >
-      <ClampedText lines={card.nameLines}>{node.label}</ClampedText>
+      <span
+        className={
+          card.isWrapped
+            ? "line-clamp-3 wrap-anywhere whitespace-pre-line"
+            : "whitespace-pre"
+        }
+      >
+        <bdi>{node.label}</bdi>
+      </span>
     </span>
   );
 }
 
-interface OrgChartCardProps extends TreeChartCardTextProps {
+interface OrgChartCardProps {
+  node: TreeChartNode;
   hasPicture: boolean;
   image?: string;
 }
 
-function OrgChartCard({ node, card, hasPicture, image }: OrgChartCardProps) {
+function OrgChartCard({ node, hasPicture, image }: OrgChartCardProps) {
   const { name, role } = splitLabel(node.label);
 
   return (
@@ -486,16 +510,13 @@ function OrgChartCard({ node, card, hasPicture, image }: OrgChartCardProps) {
           !hasPicture && "text-center",
         )}
       >
-        <ClampedText lines={card.nameLines} className="text-sm font-medium">
-          {name}
-        </ClampedText>
+        <span className="line-clamp-2 text-sm font-medium wrap-anywhere">
+          <bdi>{name}</bdi>
+        </span>
         {role ? (
-          <ClampedText
-            lines={card.roleLines}
-            className="text-xs text-muted-foreground"
-          >
-            {role}
-          </ClampedText>
+          <span className="line-clamp-2 text-xs wrap-anywhere text-muted-foreground">
+            <bdi>{role}</bdi>
+          </span>
         ) : null}
       </span>
     </span>
@@ -531,28 +552,6 @@ function OrgChartPicture({ name, src }: OrgChartPictureProps) {
           onError={() => setHasFailed(true)}
         />
       ) : null}
-    </span>
-  );
-}
-
-interface ClampedTextProps {
-  lines: number;
-  className?: string;
-  children: string;
-}
-
-function ClampedText({ lines, className, children }: ClampedTextProps) {
-  return (
-    <span
-      className={cn("wrap-anywhere whitespace-pre-line", className)}
-      style={{
-        display: "-webkit-box",
-        overflow: "hidden",
-        WebkitBoxOrient: "vertical",
-        WebkitLineClamp: lines,
-      }}
-    >
-      <bdi>{children}</bdi>
     </span>
   );
 }
@@ -595,7 +594,7 @@ function TreeChartOutline({
             <li
               key={node.id}
               data-active={activeId === node.id ? "" : undefined}
-              className="rounded-md px-2 py-1 wrap-anywhere data-active:bg-accent data-active:text-accent-foreground"
+              className="rounded-md px-2 py-1 wrap-anywhere data-active:bg-accent data-active:text-accent-foreground forced-colors:data-active:outline-2"
               style={{ marginInlineStart: `${Math.min(node.level - 1, 8)}rem` }}
             >
               <bdi className="font-medium">{name}</bdi>
@@ -730,12 +729,12 @@ function measureCard(
 ): TreeChartCard {
   if (variant === "tree") {
     const text = measureTreeChartText(node.label, 14, 176);
-    const nameLines = Math.min(text.lines, 3);
+    const lines = Math.min(text.lines, MAX_TREE_LINES);
     return {
-      nameLines,
-      roleLines: 0,
+      isWrapped:
+        text.lines > node.label.split("\n").length || text.lines > lines,
       width: Math.max(56, text.width + 26),
-      height: nameLines * NAME_LINE_HEIGHT + 18,
+      height: lines * NAME_LINE_HEIGHT + 18,
     };
   }
 
@@ -743,13 +742,12 @@ function measureCard(
   const textWidth = hasPicture ? 152 : 166;
   const nameText = measureTreeChartText(name, 14.5, textWidth);
   const roleText = measureTreeChartText(role, 12, textWidth);
-  const nameLines = Math.min(nameText.lines, 2);
-  const roleLines = role ? Math.min(roleText.lines, 2) : 0;
+  const nameLines = Math.min(nameText.lines, MAX_ORG_LINES);
+  const roleLines = role ? Math.min(roleText.lines, MAX_ORG_LINES) : 0;
   const textHeight =
     nameLines * NAME_LINE_HEIGHT + roleLines * ROLE_LINE_HEIGHT;
   return {
-    nameLines,
-    roleLines,
+    isWrapped: true,
     width: textWidth + 26 + (hasPicture ? 48 : 0),
     height: Math.max(textHeight, hasPicture ? 36 : 0) + 26,
   };

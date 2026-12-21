@@ -130,7 +130,7 @@ function readDirection(
 }
 
 function linkParents(flowchart: Flowchart, errors: TreeChartError[]) {
-  const labels = new Map(flowchart.nodes.map((node) => [node.id, node.label]));
+  const taken = new Set(flowchart.nodes.map((node) => node.id));
   const parents = new Map<string, ParentLink>();
 
   for (const edge of flowchart.edges) {
@@ -149,21 +149,24 @@ function linkParents(flowchart: Flowchart, errors: TreeChartError[]) {
     }
 
     const existing = parents.get(target);
+    const isLoop = isAbove(target, source, parents);
     if (source === target) {
       report(
         `\`${source}\` points at itself. Remove this arrow; a tree has no loops.`,
+      );
+    } else if (isLoop) {
+      report(
+        `\`${target}\` is already above \`${source}\`, so this arrow makes a loop. Remove it, or point \`${source}\` at another node.`,
       );
     } else if (existing?.id === source) {
       report(
         `\`${source}\` already points at \`${target}\` on line ${existing.line}. Remove one of the two arrows.`,
       );
     } else if (existing) {
+      const copy = unusedId(target, taken);
+      taken.add(copy);
       report(
-        `\`${target}\` already has a parent, \`${existing.id}\` on line ${existing.line}, and a tree node has one. Remove one of the two arrows, or repeat the node under a new id, like \`${unusedId(target, labels)}\`.`,
-      );
-    } else if (isAbove(target, source, parents)) {
-      report(
-        `\`${target}\` is already above \`${source}\`, so this arrow makes a loop. Remove it, or point \`${source}\` at another node.`,
+        `\`${target}\` already has a parent, \`${existing.id}\` on line ${existing.line}, and a tree node has one. Remove one of the two arrows, or repeat the node under a new id, like \`${copy}\`.`,
       );
     } else {
       parents.set(target, { id: source, line });
@@ -186,7 +189,7 @@ function isAbove(
   return false;
 }
 
-function unusedId(id: string, taken: Map<string, unknown>) {
+function unusedId(id: string, taken: Set<string>) {
   let count = 2;
   while (taken.has(`${id}${count}`)) count += 1;
   return `${id}${count}`;

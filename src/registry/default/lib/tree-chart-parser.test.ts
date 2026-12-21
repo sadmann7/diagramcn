@@ -69,10 +69,20 @@ void describe("parseTreeChart", () => {
     ]);
   });
 
+  void test("suggests a different new id for each extra parent", () => {
+    const [first, second] = errorsOf("flowchart TD\n  a & b & d --> c");
+    assert.match(first ?? "", /new id, like `c2`/);
+    assert.match(second ?? "", /new id, like `c3`/);
+  });
+
   void test("reports loops where they close", () => {
     assert.deepEqual(errorsOf("flowchart TD\n  a --> b --> c\n  c --> a"), [
       "3:5 `a` is already above `c`, so this arrow makes a loop. Remove it, or point `c` at another node.",
     ]);
+    assert.match(
+      errorsOf("flowchart TD\n  root --> a --> b --> a").join(),
+      /^2:20 `a` is already above `b`/,
+    );
     assert.deepEqual(errorsOf("flowchart TD\n  a --> a"), [
       "2:5 `a` points at itself. Remove this arrow; a tree has no loops.",
     ]);

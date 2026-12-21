@@ -263,12 +263,14 @@ function negate(values: number[]) {
 function measureText(text: string, fontSize: number) {
   let width = 0;
   for (const char of text) {
-    if (/[ilj.,:;'|!]/.test(char)) width += 0.32;
+    if (/[\p{M}\p{Cf}]/u.test(char)) continue;
+    if (/[ilj.,:;'|!]/.test(char)) width += 0.36;
     else if (/[frt ()[\]{}\-"]/.test(char)) width += 0.42;
-    else if (/[mwMW@%]/.test(char)) width += 0.92;
-    else if ((char.codePointAt(0) ?? 0) >= 0x2e80) width += 1.05;
-    else if (/[A-Z0-9?#&]/.test(char)) width += 0.7;
-    else width += 0.6;
+    else if (/[mwMW@%]/.test(char)) width += 1;
+    else if (char >= "\u{1f000}") width += 1.4;
+    else if (char >= "\u2e80" || /\p{S}/u.test(char)) width += 1.05;
+    else if (/[\p{Lu}0-9?#&]/u.test(char)) width += 0.76;
+    else width += char > "\u007f" ? 0.68 : 0.6;
   }
   return width * fontSize;
 }

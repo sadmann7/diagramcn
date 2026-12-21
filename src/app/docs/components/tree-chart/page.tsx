@@ -251,8 +251,8 @@ export default function TreeChartPage() {
             </li>
             <li>
               The outline under the chart lists every node with its level and
-              parent. It highlights the node that has focus, marks closed
-              branches and keeps listing what&apos;s inside them.
+              parent. It highlights the current node, the one Tab goes to, marks
+              closed branches and keeps listing what&apos;s inside them.
             </li>
             <li>
               Nothing animates, so there&apos;s nothing to turn off for reduced
@@ -297,7 +297,9 @@ export default function TreeChartPage() {
             that describes a tree. The same text still renders as a flowchart in
             Mermaid, GitHub and the{" "}
             <Link href="/docs/components/flowchart">Flowchart</Link> component.
-            Several roots are fine and draw side by side.
+            Several roots are fine. They draw next to each other, or stacked
+            with
+            <code>LR</code>.
           </p>
         </DocsProse>
         <DocsSection id="statements" title="Nodes and arrows" level={3}>

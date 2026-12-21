@@ -23,6 +23,30 @@
           "type": "registry:lib"
         }
       ]
+    },
+    {
+      "name": "tree-chart",
+      "type": "registry:ui",
+      "title": "Tree and org chart",
+      "description": "A tree or org chart drawn from Mermaid text, with branches that keyboard and screen reader users can open, close and walk.",
+      "files": [
+        {
+          "path": "src/registry/default/ui/tree-chart.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/registry/default/lib/tree-chart-layout.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/registry/default/lib/tree-chart-parser.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/registry/default/lib/flowchart-parser.ts",
+          "type": "registry:lib"
+        }
+      ]
     }
   ]
 }

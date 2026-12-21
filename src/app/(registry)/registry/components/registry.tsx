@@ -68,27 +68,23 @@ export function Registry() {
   return (
     <div className="relative h-[calc(100svh-60px)] px-4 sm:px-6">
       <Tooltip delayDuration={700}>
-        <TooltipTrigger asChild>
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => setIsJsonDiagram(!isJsonDiagram)}
-            className="absolute -top-12 right-24 z-50 flex w-fit items-center gap-2 rounded-sm border p-2 text-xs select-none"
-          >
-            <span>Json mode</span>
+        <label className="absolute bottom-24 left-4 z-50 flex w-fit cursor-pointer items-center gap-2 rounded-sm border bg-background p-2 text-xs select-none sm:-top-12 sm:right-24 sm:bottom-auto sm:left-auto sm:flex-row-reverse">
+          JSON mode
+          <TooltipTrigger asChild>
             <Switch
               checked={isJsonDiagram}
+              data-state={isJsonDiagram ? "checked" : "unchecked"}
               onCheckedChange={setIsJsonDiagram}
               className="bg-accent"
             />
-          </div>
-        </TooltipTrigger>
+          </TooltipTrigger>
+        </label>
         <TooltipContent
-          side="right"
+          side="left"
           sideOffset={8}
-          className="w-[210px] rounded-sm border bg-background text-balance text-accent-foreground [&>span]:hidden"
+          className="w-40 rounded-sm border bg-background text-balance text-accent-foreground [&>span]:hidden"
         >
-          <p>Toggle between Mermaid diagram and JSON diagram view</p>
+          <p>Switch between Mermaid and JSON diagrams</p>
         </TooltipContent>
       </Tooltip>
       {isJsonDiagram ? (

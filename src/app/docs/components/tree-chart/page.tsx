@@ -298,8 +298,7 @@ export default function TreeChartPage() {
             Mermaid, GitHub and the{" "}
             <Link href="/docs/components/flowchart">Flowchart</Link> component.
             Several roots are fine. They draw next to each other, or stacked
-            with
-            <code>LR</code>.
+            with <code>LR</code>.
           </p>
         </DocsProse>
         <DocsSection id="statements" title="Nodes and arrows" level={3}>

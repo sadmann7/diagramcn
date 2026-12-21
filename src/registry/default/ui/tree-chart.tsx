@@ -170,7 +170,7 @@ function TreeChartView({
   React.useLayoutEffect(() => {
     const viewport = viewportRef.current;
     const root = itemsRef.current.get(firstRoot);
-    if (!viewport || !root) return;
+    if (!viewport || !root || viewport.contains(document.activeElement)) return;
     const outer = viewport.getBoundingClientRect();
     const inner = root.getBoundingClientRect();
     if (isVertical) {
@@ -419,10 +419,10 @@ function TreeChartView({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "absolute flex items-center justify-center",
+                      "absolute flex items-center",
                       isVertical
-                        ? "inset-x-0 -bottom-1.5 h-0"
-                        : "inset-y-0 -end-1.5 w-0",
+                        ? "inset-x-0 -bottom-1.5 h-0 justify-center"
+                        : "inset-y-0 start-full -ms-1",
                     )}
                   >
                     <span

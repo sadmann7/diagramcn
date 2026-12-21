@@ -13,7 +13,6 @@ export const ORG_IMAGES = {
   grace: picture("#6d28d9", "#ddd6fe"),
   kat: picture("#b45309", "#fde68a"),
   mary: picture("#be123c", "#fecdd3"),
-  joan: "/this-picture-is-missing.png",
 };
 
 export const TREE_CHART = `flowchart LR

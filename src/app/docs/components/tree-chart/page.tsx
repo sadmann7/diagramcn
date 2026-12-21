@@ -270,8 +270,10 @@ export default function TreeChartPage() {
               What a screen reader announced for the example above, one key at a
               time. Recorded with the Guidepup Virtual Screen Reader in
               Chromium. Lines starting with <code>---</code> are the key
-              pressed. It isn&apos;t VoiceOver, NVDA or JAWS, which can phrase
-              things differently.
+              pressed. This reader doesn&apos;t speak a changed state by itself,
+              so after a branch closes the script reads the node again. It
+              isn&apos;t VoiceOver, NVDA or JAWS, which can phrase things
+              differently.
             </p>
           </DocsProse>
           <pre

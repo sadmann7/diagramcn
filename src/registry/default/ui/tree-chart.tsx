@@ -125,6 +125,7 @@ function TreeChartView({
   const viewportRef = React.useRef<HTMLDivElement>(null);
   const itemsRef = React.useRef(new Map<string, HTMLDivElement>());
   const hasFocusRef = React.useRef(false);
+  const isRecoveringRef = React.useRef(false);
   const anchorRef = React.useRef<{ id: string; rect: DOMRect } | null>(null);
   const typeaheadRef = React.useRef({ text: "", time: 0 });
   const [toggled, setToggled] = React.useState(new Map<string, boolean>());
@@ -153,9 +154,9 @@ function TreeChartView({
     if (!isFocusLost || !hasFocusRef.current) return;
     const current = document.activeElement;
     if (current && current !== document.body) return;
-    setFocusedId(activeId);
-    setAnnouncement("The focused node was removed from the tree.");
+    isRecoveringRef.current = true;
     itemsRef.current.get(activeId)?.focus();
+    isRecoveringRef.current = false;
   }, [isFocusLost, activeId]);
 
   React.useLayoutEffect(() => {
@@ -186,10 +187,16 @@ function TreeChartView({
   }, [layout]);
 
   function moveTo(node: TreeChartNode | undefined) {
-    if (!node) return;
-    setFocusedId(node.id);
-    setAnnouncement("");
-    itemsRef.current.get(node.id)?.focus();
+    if (node) itemsRef.current.get(node.id)?.focus();
+  }
+
+  function onItemFocus(id: string) {
+    setFocusedId(id);
+    setAnnouncement(
+      isRecoveringRef.current
+        ? "The focused node was removed from the tree."
+        : "",
+    );
   }
 
   function setExpanded(ids: string[], isExpanded: boolean, anchorId: string) {
@@ -373,7 +380,7 @@ function TreeChartView({
                   width: rem(box.width),
                   height: rem(box.height),
                 }}
-                onFocus={() => setFocusedId(node.id)}
+                onFocus={() => onItemFocus(node.id)}
                 onClick={() => {
                   moveTo(node);
                   toggle(node);
@@ -399,8 +406,8 @@ function TreeChartView({
                     className={cn(
                       "absolute flex items-center justify-center",
                       isVertical
-                        ? "inset-x-0 top-full h-0"
-                        : "inset-y-0 start-full w-0",
+                        ? "inset-x-0 -bottom-1.5 h-0"
+                        : "inset-y-0 -end-1.5 w-0",
                     )}
                   >
                     <span
@@ -574,8 +581,8 @@ function TreeChartOutline({
       className="rounded-lg border text-sm"
     >
       <summary className="cursor-pointer rounded-lg px-3 py-2 font-medium outline-none select-none focus-visible:ring-2 focus-visible:ring-ring">
-        Outline
-        <span className="ms-2 font-normal text-muted-foreground">
+        Outline{" "}
+        <span className="mx-1 font-normal text-muted-foreground">
           {countLabel(tree.nodes.size, "node")}, {countLabel(levels, "level")}
         </span>
       </summary>

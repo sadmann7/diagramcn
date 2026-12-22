@@ -156,7 +156,7 @@ function TreeChartView({
 
   const firstRoot = tree.roots[0] ?? "";
   const activeId = getActiveId(focusedId, tree, layout);
-  const isFocusLost = focusedId !== null && !tree.nodes.has(focusedId);
+  const isFocusLost = focusedId !== null && focusedId !== activeId;
 
   React.useLayoutEffect(() => {
     if (!isFocusLost || !hasFocusRef.current) return;
@@ -208,10 +208,15 @@ function TreeChartView({
     if (item?.matches(":focus-visible")) {
       item.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
+    if (!isRecoveringRef.current) {
+      setAnnouncement("");
+      return;
+    }
+    const isHidden = focusedId !== null && tree.nodes.has(focusedId);
     setAnnouncement(
-      isRecoveringRef.current
-        ? "The focused node was removed from the tree."
-        : "",
+      isHidden
+        ? "The focused node is now inside a closed branch."
+        : "The focused node was removed from the tree.",
     );
   }
 
@@ -322,14 +327,20 @@ function TreeChartView({
       <div
         ref={viewportRef}
         data-slot="tree-chart-viewport"
-        className="max-h-[80vh] overflow-auto rounded-lg border bg-background"
+        className="max-h-[80vh] overflow-auto rounded-lg border bg-background print:@container print:max-h-none print:overflow-visible"
       >
         <div
           role="tree"
           aria-label={name}
           aria-describedby={descriptionId}
-          className="group/tree relative mx-auto font-sans"
-          style={{ width: rem(layout.width), height: rem(layout.height) }}
+          className="group/tree relative mx-auto font-sans print:[zoom:min(1,100cqw/var(--tree-chart-width))]"
+          style={
+            {
+              "--tree-chart-width": rem(layout.width),
+              width: rem(layout.width),
+              height: rem(layout.height),
+            } as React.CSSProperties
+          }
           onKeyDown={onKeyDown}
           onFocus={() => {
             hasFocusRef.current = true;

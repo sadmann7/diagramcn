@@ -94,6 +94,27 @@ void test("moves focus to the root when a chart update removes the focused node"
   );
 });
 
+void test("doesn't take focus back after the update moved it elsewhere", async () => {
+  await render(CHART);
+  await focus("c");
+  const button = document.createElement("button");
+  document.body.append(button);
+  await React.act(async () => {
+    root.render(
+      <TreeChart
+        chart={CHART}
+        defaultDepth={2}
+        // Refs attach before layout effects, like an autofocused field.
+        ref={() => button.focus()}
+      />,
+    );
+  });
+  await React.act(async () => button.blur());
+
+  await render(CHART, 1);
+  assert.equal(document.activeElement?.tagName, "BODY");
+});
+
 void test("leaves focus alone when it was outside the tree", async () => {
   await render(CHART);
   await focus("c");

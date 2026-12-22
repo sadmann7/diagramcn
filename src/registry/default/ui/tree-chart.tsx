@@ -160,7 +160,10 @@ function TreeChartView({
   React.useLayoutEffect(() => {
     if (!isFocusLost || !hasFocusRef.current) return;
     const current = document.activeElement;
-    if (current && current !== document.body) return;
+    if (current && current !== document.body) {
+      hasFocusRef.current = false;
+      return;
+    }
     itemsRef.current.get(activeId)?.focus();
   }, [isFocusLost, activeId]);
 

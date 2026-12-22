@@ -133,11 +133,10 @@ function TreeChartView({
   const viewportRef = React.useRef<HTMLDivElement>(null);
   const itemsRef = React.useRef(new Map<string, HTMLDivElement>());
   const hasFocusRef = React.useRef(false);
-  const isRecoveringRef = React.useRef(false);
   const anchorRef = React.useRef<{ id: string; rect: DOMRect } | null>(null);
   const typeaheadRef = React.useRef({ text: "", time: 0 });
   const [focusedId, setFocusedId] = React.useState<string | null>(null);
-  const [announcement, setAnnouncement] = React.useState("");
+  const [announcement, setAnnouncement] = React.useState({ key: 0, text: "" });
 
   const { visible, cards, layout } = React.useMemo(() => {
     const visible = getVisibleNodes(tree, (node) =>
@@ -162,9 +161,7 @@ function TreeChartView({
     if (!isFocusLost || !hasFocusRef.current) return;
     const current = document.activeElement;
     if (current && current !== document.body) return;
-    isRecoveringRef.current = true;
     itemsRef.current.get(activeId)?.focus();
-    isRecoveringRef.current = false;
   }, [isFocusLost, activeId]);
 
   React.useLayoutEffect(() => {
@@ -208,16 +205,16 @@ function TreeChartView({
     if (item?.matches(":focus-visible")) {
       item.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
-    if (!isRecoveringRef.current) {
-      setAnnouncement("");
-      return;
-    }
+    const isRecovered = isFocusLost && hasFocusRef.current;
     const isHidden = focusedId !== null && tree.nodes.has(focusedId);
-    setAnnouncement(
-      isHidden
-        ? "The focused node is now inside a closed branch."
-        : "The focused node was removed from the tree.",
-    );
+    setAnnouncement(({ key }) => ({
+      key: key + 1,
+      text: !isRecovered
+        ? ""
+        : isHidden
+          ? "The focused node is now inside a closed branch."
+          : "The focused node was removed from the tree.",
+    }));
   }
 
   function setExpanded(ids: string[], isExpanded: boolean, anchorId: string) {
@@ -321,26 +318,26 @@ function TreeChartView({
     <div
       data-slot="tree-chart"
       data-variant={variant}
-      className={cn("flex flex-col gap-3", className)}
+      className={cn(
+        "flex flex-col gap-3 print:max-w-full print:min-w-0",
+        className,
+      )}
       {...props}
     >
       <div
         ref={viewportRef}
         data-slot="tree-chart-viewport"
-        className="max-h-[80vh] overflow-auto rounded-lg border bg-background print:@container print:max-h-none print:overflow-visible"
+        className="max-h-[80vh] overflow-auto rounded-lg border bg-background print:@container print:max-h-none print:overflow-visible print:[contain-intrinsic-inline-size:var(--tree-chart-width)]"
+        style={
+          { "--tree-chart-width": rem(layout.width) } as React.CSSProperties
+        }
       >
         <div
           role="tree"
           aria-label={name}
           aria-describedby={descriptionId}
           className="group/tree relative mx-auto font-sans print:[zoom:min(1,100cqw/var(--tree-chart-width))]"
-          style={
-            {
-              "--tree-chart-width": rem(layout.width),
-              width: rem(layout.width),
-              height: rem(layout.height),
-            } as React.CSSProperties
-          }
+          style={{ width: rem(layout.width), height: rem(layout.height) }}
           onKeyDown={onKeyDown}
           onFocus={() => {
             hasFocusRef.current = true;
@@ -355,7 +352,10 @@ function TreeChartView({
             }
             const target = event.target;
             queueMicrotask(() => {
-              if (target.isConnected) hasFocusRef.current = false;
+              // Switching tabs blurs the card but leaves it the active element.
+              if (target.isConnected && document.activeElement !== target) {
+                hasFocusRef.current = false;
+              }
             });
           }}
         >
@@ -454,7 +454,7 @@ function TreeChartView({
         {description}
       </p>
       <div aria-live="polite" className="sr-only">
-        {announcement}
+        <span key={announcement.key}>{announcement.text}</span>
       </div>
       {outline === "hidden" ? null : (
         <TreeChartOutline

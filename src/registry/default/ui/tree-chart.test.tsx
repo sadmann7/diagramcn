@@ -32,7 +32,7 @@ afterEach(async () => {
   await React.act(async () => root.unmount());
 });
 
-test("moves focus to the closed branch a chart update hides the focused node in", async () => {
+void test("moves focus to the closed branch a chart update hides the focused node in", async () => {
   await render(CHART);
   await focus("d");
   await press("ArrowLeft");
@@ -48,7 +48,7 @@ test("moves focus to the closed branch a chart update hides the focused node in"
   );
 });
 
-test("moves focus to the parent when a lower default depth hides the focused node", async () => {
+void test("moves focus to the parent when a lower default depth hides the focused node", async () => {
   await render(CHART);
   await focus("c");
 
@@ -56,7 +56,33 @@ test("moves focus to the parent when a lower default depth hides the focused nod
   assert.equal(getFocusedName(), "b");
 });
 
-test("moves focus to the root when a chart update removes the focused node", async () => {
+void test("recovers focus when the update arrives in a background tab", async () => {
+  await render(CHART);
+  await focus("c");
+  const blur = new browser.FocusEvent("focusout", { bubbles: true });
+  await React.act(async () => {
+    getItem("c").dispatchEvent(blur as unknown as Event);
+  });
+
+  await render(CHART, 2);
+  assert.equal(getFocusedName(), "b");
+  assert.equal(
+    getAnnouncement(),
+    "The focused node is now inside a closed branch.",
+  );
+});
+
+void test("announces the same message again when focus moves twice", async () => {
+  await render("flowchart TD\n a --> b --> c --> d");
+  await focus("d");
+  await render("flowchart TD\n a --> b --> c --> d", 3);
+  const first = document.querySelector("[aria-live]")?.firstChild;
+  await render("flowchart TD\n a --> b --> c --> d", 2);
+  assert.equal(getFocusedName(), "b");
+  assert.ok(first && !first.isConnected);
+});
+
+void test("moves focus to the root when a chart update removes the focused node", async () => {
   await render(CHART);
   await focus("c");
 
@@ -68,7 +94,7 @@ test("moves focus to the root when a chart update removes the focused node", asy
   );
 });
 
-test("leaves focus alone when it was outside the tree", async () => {
+void test("leaves focus alone when it was outside the tree", async () => {
   await render(CHART);
   await focus("c");
   const button = document.createElement("button");

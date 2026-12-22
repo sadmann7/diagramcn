@@ -72,6 +72,10 @@ export default function DocsIndexPage() {
               <Link href="/docs/components/flowchart">Flowchart</Link>: Mermaid
               flowcharts with edge-following keys.
             </li>
+            <li>
+              <Link href="/docs/components/tree-chart">Tree and org chart</Link>
+              : Mermaid text drawn as a tree with branches that open and close.
+            </li>
           </ul>
         </DocsProse>
       </DocsSection>

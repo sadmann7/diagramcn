@@ -17,6 +17,9 @@ export const DOCS_NAV: DocsNavSection[] = [
   },
   {
     title: "Components",
-    items: [{ title: "Flowchart", href: "/docs/components/flowchart" }],
+    items: [
+      { title: "Flowchart", href: "/docs/components/flowchart" },
+      { title: "Tree and org chart", href: "/docs/components/tree-chart" },
+    ],
   },
 ];

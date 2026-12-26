@@ -83,6 +83,9 @@ export async function renderMermaid(
       .edgeLabel {
         user-select: none;
       }
+      .katex {
+        color: inherit;
+      }
       div:has(> .katex) {
         display: flex;
         align-items: center;

@@ -122,3 +122,19 @@ classDef x fill:#f00,stroke-dasharray:5\\,5`;
     4,
   );
 });
+
+test("draws math in the color of the text around it", async () => {
+  assert.ok(await render(`flowchart TD\nA["a $$x$$"] -->|"b $$y$$"| B`));
+  const colors = await page
+    .locator("math")
+    .evaluateAll((elements) =>
+      elements.map((element) => [
+        getComputedStyle(element).color,
+        getComputedStyle(element.closest(".nodeLabel, .edgeLabel") ?? element)
+          .color,
+      ]),
+    );
+  assert.equal(colors.length, 2);
+  for (const [math, text] of colors) assert.equal(math, text);
+  assert.ok(colors.some(([math]) => math === "rgb(1, 2, 3)"));
+});

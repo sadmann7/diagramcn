@@ -103,13 +103,13 @@ async function render(code: string) {
 }
 
 for (const [name, code] of Object.entries(outsideContent)) {
-  test(`loads nothing from outside for ${name}`, async () => {
+  void test(`loads nothing from outside for ${name}`, async () => {
     await render(code);
     assert.deepEqual(requests, []);
   });
 }
 
-test("keeps line breaks, formatting and class styles", async () => {
+void test("keeps line breaks, formatting and class styles", async () => {
   const code = `flowchart TD
 A["one<br/>two <b>bold</b> <i>it</i> <code>c</code>"]:::x -->|"a <em>b</em>"| B["\`**md**\`"]
 click A href "#" "src/a.tsx"
@@ -123,7 +123,7 @@ classDef x fill:#f00,stroke-dasharray:5\\,5`;
   );
 });
 
-test("draws math in the color of the text around it", async () => {
+void test("draws math in the color of the text around it", async () => {
   assert.ok(await render(`flowchart TD\nA["a $$x$$"] -->|"b $$y$$"| B`));
   const colors = await page
     .locator("math")

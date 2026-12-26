@@ -1,7 +1,8 @@
 "use client";
 
+import type { MermaidConfig } from "mermaid";
+
 import { Check, Copy, Download, Maximize, Minus, Plus } from "lucide-react";
-import mermaid, { type MermaidConfig } from "mermaid";
 import * as React from "react";
 import { toast } from "sonner";
 import svgPanZoom from "svg-pan-zoom";
@@ -23,6 +24,7 @@ import {
   getShellArgument,
   packageManagers,
 } from "@/lib/command";
+import { renderMermaid } from "@/lib/mermaid";
 import { cn } from "@/lib/utils";
 
 interface MermaidDiagramProps extends React.ComponentProps<"div"> {
@@ -80,87 +82,8 @@ export function MermaidDiagram({
       try {
         setIsLoading(true);
 
-        mermaid.initialize({
-          startOnLoad: false,
-          suppressErrorRendering: true,
-          theme: theme,
-          htmlLabels: true,
-          securityLevel: "strict",
-          flowchart: {
-            htmlLabels: true,
-            curve: "basis",
-            nodeSpacing: 50,
-            rankSpacing: 50,
-            padding: 15,
-            useMaxWidth: true,
-          },
-          sequence: {
-            useMaxWidth: true,
-            boxMargin: 10,
-            mirrorActors: false,
-            bottomMarginAdj: 10,
-          },
-          gantt: {
-            useMaxWidth: true,
-            leftPadding: 75,
-          },
-          themeCSS: `
-            .node {
-              cursor: pointer;
-              user-select: none;
-            }
-            .node rect,
-            .node circle,
-            .node polygon,
-            .node path {
-              fill: var(--canvas);
-              stroke: var(--border);
-              stroke-width: 2px;
-              transition: stroke 0.3s ease;
-            }
-            .edgePath path {
-              transition: stroke-width 0.3s ease, stroke 0.3s ease;
-            }
-            .node:hover rect,
-            .node:hover circle,
-            .node:hover polygon,
-            .node:hover path {
-              stroke: var(--ring);
-            }
-            .edgePath:hover path {
-              stroke-width: 2px;
-              stroke: var(--accent-foreground);
-            }
-            .cluster {
-              cursor: pointer;
-              user-select: none;
-            }
-            .cluster rect {
-              stroke: var(--border);
-              stroke-width: 2px;
-              transition: stroke 0.3s ease;
-            }
-            .cluster:hover rect {
-              stroke: oklch(62.3% 0.214 259.815);
-            }
-            .label {
-              font-family: var(--font-sans);
-              user-select: none;
-            }
-            .nodeLabel {
-              color: var(--canvas-foreground);
-            }
-            .edgeLabel {
-              user-select: none;
-            }
-          `,
-        });
-
         if (currentContainer) {
-          const { svg } = await mermaid.render(
-            `mermaid-${crypto.randomUUID()}`,
-            code,
-          );
+          const svg = await renderMermaid(code, theme);
 
           if (canceled) return;
           if (containerRef.current === currentContainer) {

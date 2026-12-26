@@ -19,7 +19,7 @@ diagramcn fetches any shadcn registry item a visitor points it at, on the server
 ## Skip
 
 - Formatting and lint-enforced style.
-- `pnpm-lock.yaml`, `src/components/ui` (shadcn/ui primitives) and `src/assets/themes`.
+- `pnpm-lock.yaml` and `src/components/ui` (shadcn/ui primitives).
 - The prompt text in `api/generate`, unless the change alters the diagram's structure.
 
 ## Format

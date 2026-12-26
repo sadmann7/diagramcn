@@ -66,5 +66,5 @@
     "tsx": "^4.23.16",
     "typescript": "^7.0.2"
   },
-  "packageManager": "pnpm@12.5.1"
+  "packageManager": "pnpm@12.28.0"
 }
